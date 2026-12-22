@@ -7,6 +7,7 @@ extern bool var_hide_pointer;
 extern std::string var_theme;
 extern bool var_disable_pull_to_refresh;
 extern bool var_eco_mode;
+extern bool var_lite_mode; // no thumbnails, no comments
 extern bool var_debug_mode;
 extern bool var_history_enabled;
 extern bool var_oauth_enabled;

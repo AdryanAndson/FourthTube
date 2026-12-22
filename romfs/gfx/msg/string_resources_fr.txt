@@ -154,3 +154,6 @@
 <SCREEN_TOGGLE_BOTTOM>Bas</SCREEN_TOGGLE_BOTTOM>
 <SCREEN_TOGGLE_TOP>Haut</SCREEN_TOGGLE_TOP>
 <SCREEN_TOGGLE_BOTH>Les deux</SCREEN_TOGGLE_BOTH>
+<LITE_MODE>Mode léger</LITE_MODE>
+<INFO_LITE_MODE>Masque les miniatures et les\ncommentaires pour laisser plus\nde mémoire à la vidéo.\nS'applique aux prochains contenus.</INFO_LITE_MODE>
+<LITE_NO_COMMENTS>Commentaires désactivés (mode léger)</LITE_NO_COMMENTS>

@@ -56,7 +56,7 @@ struct URLStatus {
 static std::map<std::string, URLStatus> requested_urls;
 
 int thumbnail_request(const std::string &url, SceneType scene_id, int priority, ThumbnailType type) {
-	if (url == "") {
+	if (url == "" || var_lite_mode) {
 		return -1;
 	}
 	int handle;

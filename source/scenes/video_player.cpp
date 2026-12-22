@@ -770,7 +770,7 @@ debug_info_view =
 	           (var_is_new3ds || cur_video_info.suggestions.size() < OLD3DS_LIST_MAX);
     }
     static bool can_load_more_comments() {
-	    return cur_video_info.has_more_comments() &&
+	    return !var_lite_mode && cur_video_info.has_more_comments() &&
 	           (var_is_new3ds || cur_video_info.comments.size() < OLD3DS_LIST_MAX);
     }
     static void update_suggestion_bottom_view() {
@@ -824,6 +824,7 @@ debug_info_view =
 		                                ->set_text(cur_video_info.comments_disabled     ? LOCALIZED(COMMENTS_DISABLED)
 		                                           : cur_video_info.error != ""         ? cur_video_info.error
 		                                           : can_load_more_comments() ? LOCALIZED(LOADING)
+		                                           : var_lite_mode                      ? LOCALIZED(LITE_NO_COMMENTS)
 		                                           : !cur_video_info.comments.size()    ? LOCALIZED(NO_COMMENTS)
 		                                                                                : "IE")
 		                                ->set_font_size(0.5, DEFAULT_FONT_INTERVAL)
@@ -2195,6 +2196,7 @@ debug_info_view =
 				    if (video_retry_left > 0) {
 					    video_retry_left--;
 					    logger.caution("dec", "failed, retrying. retry cnt left:" + std::to_string(video_retry_left));
+					    youtube_report_stream_failure(cur_playing_url);
 					    send_change_video_request(cur_playing_url, true, false, true);
 				    } else {
 					    Util_err_set_error_message(result.string, result.error_description, DEF_SAPP0_DECODE_THREAD_STR,

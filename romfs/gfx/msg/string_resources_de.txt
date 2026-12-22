@@ -154,3 +154,6 @@
 <SCREEN_TOGGLE_BOTTOM>Unten</SCREEN_TOGGLE_BOTTOM>
 <SCREEN_TOGGLE_TOP>Oben</SCREEN_TOGGLE_TOP>
 <SCREEN_TOGGLE_BOTH>Beide</SCREEN_TOGGLE_BOTH>
+<LITE_MODE>Leichter Modus</LITE_MODE>
+<INFO_LITE_MODE>Blendet Vorschaubilder und\nKommentare aus, damit mehr\nSpeicher für das Video bleibt.\nGilt für neu geladene Inhalte.</INFO_LITE_MODE>
+<LITE_NO_COMMENTS>Kommentare aus (leichter Modus)</LITE_NO_COMMENTS>

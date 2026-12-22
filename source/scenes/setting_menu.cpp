@@ -421,8 +421,8 @@ static void oauth_worker_thread_func(void *) {
 }
 
 namespace {
-	const std::vector<std::string> languages_ui = {"en", "ja", "de", "fr", "it", "es"};
-	const std::vector<std::string> languages_content = {"en", "ja", "de", "fr", "it", "es"};
+	const std::vector<std::string> languages_ui = {"en", "ja", "de", "fr", "it", "es", "br"};
+	const std::vector<std::string> languages_content = {"en", "ja", "de", "fr", "it", "es", "pt"};
 
 	int get_language_index(const std::vector<std::string>& codes, const std::string& lang) {
 		for (size_t i = 0; i < codes.size(); ++i) {
@@ -461,7 +461,8 @@ void Sem_init(void) {
 							"Deutsch",
 							"Français",
 							"Italiano",
-							"Español"
+							"Español",
+							"Português"
 						}, get_language_index(languages_ui, var_lang))
 						->set_title([](const DropdownView &) { return LOCALIZED(UI_LANGUAGE); })
 						->set_on_change([](const DropdownView &view) {
@@ -480,7 +481,8 @@ void Sem_init(void) {
 							"Deutsch",
 							"Français",
 							"Italiano",
-							"Español"
+							"Español",
+							"Português"
 						}, get_language_index(languages_content, var_lang_content))
 						->set_title([](const DropdownView &) { return LOCALIZED(CONTENT_LANGUAGE); })
 						->set_on_change([](const DropdownView &view) {
@@ -564,11 +566,12 @@ void Sem_init(void) {
 						->set_texts({
 							"Light",
 							"Dark",
-							"Custom"
-						}, var_theme == "dark" ? 1 : (var_theme == "custom" ? 2 : 0))
+							"Custom",
+							"Retro"
+						}, var_theme == "dark" ? 1 : (var_theme == "custom" ? 2 : (var_theme == "retro" ? 3 : 0)))
 						->set_title("Theme")
 						->set_on_change([](const DropdownView &view) {
-							static const char *const theme_ids[] = {"light", "dark", "custom"};
+							static const char *const theme_ids[] = {"light", "dark", "custom", "retro"};
 							std::string next_theme = theme_ids[view.selected_index];
 							bool changed = (var_theme != next_theme);
 							var_theme = next_theme;
@@ -779,6 +782,22 @@ void Sem_init(void) {
 			// Tab #5 : Advanced
 			(new ScrollView(0, 0, 320, 0))
 				->set_views({
+					// Lite mode
+					(new SelectorView(0, 0, 320, 35, true))
+						->set_texts({
+							(std::function<std::string ()>) []() { return LOCALIZED(OFF); },
+							(std::function<std::string ()>) []() { return LOCALIZED(ON); }
+						}, var_lite_mode)
+						->set_title([](const SelectorView &) { return LOCALIZED(LITE_MODE); })
+						->set_info([](const SelectorView &) { return LOCALIZED(INFO_LITE_MODE); })
+						->set_popup_height(60)
+						->set_on_change([](const SelectorView &view) {
+							if (var_lite_mode != view.selected_button) {
+								var_lite_mode = view.selected_button;
+								if (var_lite_mode) thumbnail_trim_cache(0);
+								misc_tasks_request(TASK_SAVE_SETTINGS);
+							}
+						}),
 					// Eco mode
 					(new SelectorView(0, 0, 320, 35, true))
 						->set_texts({

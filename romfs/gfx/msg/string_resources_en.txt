@@ -150,3 +150,6 @@
 <SCREEN_TOGGLE_BOTTOM>Bottom</SCREEN_TOGGLE_BOTTOM>
 <SCREEN_TOGGLE_TOP>Top</SCREEN_TOGGLE_TOP>
 <SCREEN_TOGGLE_BOTH>Both</SCREEN_TOGGLE_BOTH>
+<LITE_MODE>Lite mode</LITE_MODE>
+<INFO_LITE_MODE>Hides thumbnails and comments\nto leave more memory\nfor the video. Applies to\nwhat is loaded from now on.</INFO_LITE_MODE>
+<LITE_NO_COMMENTS>Comments are off (lite mode)</LITE_NO_COMMENTS>

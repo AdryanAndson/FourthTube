@@ -585,8 +585,66 @@ static std::string extractVisitorData() {
 	}
 }
 
+// Player clients that hand out plain stream urls. The contexts follow yt-dlp's (extractor/youtube/_base.py, Dec 2026).
+// The indexes match var_player_response.
+struct PlayerClient {
+	const char *name;
+	const char *context;
+	const char *user_agent;
+};
+static const PlayerClient player_clients[] = {
+    {"iOS Producer",
+     R"("clientName": "IOS_PRODUCER","clientVersion": "0.147.945","deviceMake": "Apple","deviceModel": "iPhone16,2","osName": "iPhone","osVersion": "18.3.2.22D82")",
+     "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"},
+    {"Android VR",
+     R"("clientName": "ANDROID_VR","clientVersion": "1.65.10","deviceMake": "Oculus","deviceModel": "Quest 3","androidSdkVersion": 32,"osName": "Android","osVersion": "12L")",
+     "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user "
+     "Build/SQ3A.220605.009.A1) gzip"},
+    {"visionOS",
+     R"("clientName": "VISIONOS","clientVersion": "1.02","deviceMake": "Apple","deviceModel": "RealityDevice17,1","osName": "visionOS","osVersion": "26.5.23O471")",
+     "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
+     "Safari/605.1.15"},
+};
+static constexpr int PLAYER_CLIENT_NUM = 3;
+
+// the n-th client to try : the one from the settings first, then visionOS, iOS Producer and Android VR
+static int get_player_client(int n) {
+	static const int preference[] = {2, 0, 1};
+	std::vector<int> order = {var_player_response};
+	for (int i : preference) {
+		if (i != var_player_response) {
+			order.push_back(i);
+		}
+	}
+	return order[n % PLAYER_CLIENT_NUM];
+}
+static std::string get_player_request(int client, const std::string &video_id, const std::string &playlist_id,
+                                      const std::string &visitor_data) {
+	return "{\"videoId\": \"" + video_id + "\", " +
+	       (playlist_id.empty() ? "" : "\"playlistId\": \"" + playlist_id + "\", ") +
+	       "\"context\": {\"client\": {\"hl\": \"" + language_code + "\",\"gl\": \"" + country_code + "\"," +
+	       player_clients[client].context + ",\"userAgent\": \"" + player_clients[client].user_agent +
+	       "\",\"visitorData\": \"" + visitor_data +
+	       "\"}}, \"playbackContext\": {\"contentPlaybackContext\": {\"signatureTimestamp\": \"0\"}}, "
+	       "\"contentCheckOk\": true, \"racyCheckOk\": true}";
+}
+
+// the old 3DS can't decode the 360p combined stream in time, so it needs separate streams
+static bool has_usable_streams(const YouTubeVideoDetail &res) {
+	return res.is_playable() && (var_is_new3ds || (res.audio_stream_url != "" && res.video_stream_urls.size()));
+}
+
+// Some urls are only refused when they are actually downloaded : the next load of that video starts from another client.
+static std::string failed_video_id;
+static int failed_client_num = 0;
+void youtube_report_stream_failure(const std::string &url) {
+	std::string id = youtube_get_video_id_by_url(url);
+	failed_client_num = id == failed_video_id ? failed_client_num + 1 : 1;
+	failed_video_id = id;
+}
+
 YouTubeVideoDetail youtube_load_video_page(std::string url) {
-	YouTubeVideoDetail res;
+	YouTubeVideoDetail res = YouTubeVideoDetail();
 
 	res.id = youtube_get_video_id_by_url(url);
 	if (res.id.empty()) {
@@ -600,31 +658,20 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 	std::string visitor_data = extractVisitorData();
 
 	// Use Android VR client when authenticated, regardless of var_player_response setting
-	bool use_android_vr = OAuth::is_authenticated();
+	// (unless its streams have just been refused)
+	bool use_android_vr = OAuth::is_authenticated() && res.id != failed_video_id;
+	int first_client = res.id == failed_video_id ? failed_client_num : 0;
 
 	if (use_android_vr) {
 		video_content =
 		    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "ANDROID_VR","clientVersion": "1.65.10","deviceMake": "Oculus","deviceModel": "Quest 3","androidSdkVersion": "34","osName": "Android","osVersion": "14","visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}, "contentCheckOk": true, "racyCheckOk": true})";
-	} else if (var_player_response == 0) {
-		// Only H.264 and mp4a, but that's enough.
-		video_content =
-		    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "IOS_PRODUCER","clientVersion": "0.147.945","deviceMake": "Apple","deviceModel": "iPhone16,2","osName": "iPhone","userAgent": "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)\"","osVersion": "18.3.2.22D82", "visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}})";
-	} else if (var_player_response == 1) {
-		// For testing. By default, Android is used.
-		video_content =
-		    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "ANDROID_VR","clientVersion": "1.65.10","deviceMake": "Oculus","deviceModel": "Quest 3","androidSdkVersion": "34","osName": "Android", "userAgent": "com.google.android.apps.youtube.vr.oculus/1.62.27 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip\"","osVersion": "12L", "visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}})";
-	} else if (var_player_response == 2) {
-		// Unused client in InnerTube. Has some similar quirks to Android VR and iOS, but might still be useful.
-		// Yes, we identify as an iPhone in some places. This is intentional and it works. Don't ask why.
-		video_content =
-		    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "VISIONOS","clientVersion": "0.1","deviceMake": "Apple","deviceModel": "iPhone16,2","osName": "iPhone","userAgent": "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)\"","osVersion": "2.2.22N842", "visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}})";
 	} else {
-		// User messed with something. Fix that.
-		logger.error("appdata", "Invalid value for player_response has been set. Falling back to 0 (Android)!");
-		video_content =
-		    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "ANDROID","clientVersion": "20.10.38","deviceMake": "Apple","deviceModel": "iPhone9,1","osName": "iPhone","userAgent": "com.google.ios.youtube/19.01.1 (iPhone9,1; U; CPU iOS 15_0_0 like Mac OS X;)\"","osVersion": "15.0.0.19A346", "visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}})";
-		var_player_response = 0;
-		misc_tasks_request(TASK_SAVE_SETTINGS);
+		if (var_player_response < 0 || var_player_response >= PLAYER_CLIENT_NUM) {
+			logger.error("appdata", "Invalid value for player_response has been set. Falling back to visionOS!");
+			var_player_response = 2;
+			misc_tasks_request(TASK_SAVE_SETTINGS);
+		}
+		video_content = get_player_request(get_player_client(first_client), res.id, playlist_id, visitor_data);
 	}
 	str_replace_all(video_content, "%0", res.id);
 	str_replace_all(video_content, "%1",
@@ -662,7 +709,11 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 	{
 		std::vector<HttpRequest> requests;
 		requests.push_back(http_post_json_request(urls[0], post_content, headers));
-		requests.push_back(http_post_json_request(urls[1], video_content, headers));
+		auto player_headers = headers;
+		if (!use_android_vr) {
+			player_headers["User-Agent"] = player_clients[get_player_client(first_client)].user_agent;
+		}
+		requests.push_back(http_post_json_request(urls[1], video_content, player_headers));
 
 		results = thread_network_session_list.perform(requests);
 		for (int i = 0; i < 2; i++) {
@@ -697,32 +748,51 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 			}
 		}
 
-		// Fallback: If Android VR with auth returns UNPLAYABLE, retry with unauthenticated Android
-		if (use_android_vr && res.playability_status == "UNPLAYABLE") {
-			debug_info("Fallback to unauthenticated Android Client");
+		// If this client got nothing we can play, ask the others
+		for (int i = use_android_vr ? 0 : 1; i < PLAYER_CLIENT_NUM && !has_usable_streams(res) && !res.is_upcoming;
+		     i++) {
+			int client = get_player_client(first_client + i);
+			logger.caution("yt-client", res.playability_status + ", trying " + player_clients[client].name);
 
-			std::string fallback_content =
-			    R"({"videoId": "%0", %1"context": {"client": {"hl": "%2","gl": "%3","clientName": "ANDROID","clientVersion": "20.10.38","deviceMake": "Apple","deviceModel": "iPhone9,1","osName": "iPhone","userAgent": "com.google.ios.youtube/19.01.1 (iPhone9,1; U; CPU iOS 15_0_0 like Mac OS X;)\"","osVersion": "15.0.0.19A346", "visitorData": "%4"}}, "playbackContext": {"contentPlaybackContext": {"signatureTimestamp": "0"}}})";
-			str_replace_all(fallback_content, "%0", res.id);
-			str_replace_all(fallback_content, "%1",
-			                playlist_id.empty() ? "" : "\"playlistId\": \"" + playlist_id + "\", ");
-			str_replace_all(fallback_content, "%2", language_code);
-			str_replace_all(fallback_content, "%3", country_code);
-			str_replace_all(fallback_content, "%4", visitor_data);
-
-			std::map<std::string, std::string> empty_headers;
-			auto fallback_result = http_post_json(get_innertube_api_url("player"), fallback_content, empty_headers);
-
-			if (fallback_result.first && !fallback_result.second.empty()) {
-				std::vector<char> fallback_data(fallback_result.second.begin(), fallback_result.second.end());
-				fallback_data.push_back('\0');
-				parse_json_destructive(
-				    (char *)&fallback_data[0],
-				    [&](Document &json_root, RJson data) { extract_player_data(json_root, data, res); },
-				    [&](const std::string &error) { debug_error("[v-fallback] " + error); });
-			} else {
+			auto fallback_result =
+			    http_post_json(get_innertube_api_url("player"),
+			                   get_player_request(client, res.id, playlist_id, visitor_data),
+			                   {{"User-Agent", player_clients[client].user_agent}});
+			if (!fallback_result.first || fallback_result.second.empty()) {
 				debug_error("[v-fallback] Network request failed");
+				continue;
 			}
+			// keep the previous answer if this one is even less useful
+			YouTubeVideoDetail attempt = YouTubeVideoDetail();
+			attempt.id = res.id;
+			std::vector<char> fallback_data(fallback_result.second.begin(), fallback_result.second.end());
+			fallback_data.push_back('\0');
+			bool parsed = false;
+			parse_json_destructive(
+			    (char *)&fallback_data[0],
+			    [&](Document &json_root, RJson data) {
+				    extract_player_data(json_root, data, attempt);
+				    parsed = true;
+			    },
+			    [&](const std::string &error) { debug_error("[v-fallback] " + error); });
+			if (parsed && (has_usable_streams(attempt) || (attempt.is_playable() && !res.is_playable()))) {
+				res.playability_status = attempt.playability_status;
+				res.playability_reason = attempt.playability_reason;
+				res.is_upcoming = attempt.is_upcoming;
+				res.livestream_type = attempt.livestream_type;
+				res.is_livestream = attempt.is_livestream;
+				res.stream_fragment_len = attempt.stream_fragment_len;
+				res.duration_ms = attempt.duration_ms;
+				res.audio_stream_url = attempt.audio_stream_url;
+				res.video_stream_urls = attempt.video_stream_urls;
+				res.both_stream_url = attempt.both_stream_url;
+				res.caption_base_languages = attempt.caption_base_languages;
+				res.caption_translation_languages = attempt.caption_translation_languages;
+			}
+		}
+		if (!has_usable_streams(res)) {
+			logger.error("yt-client", res.id + " has no usable stream : " + res.playability_status + " " +
+			                              res.playability_reason);
 		}
 	}
 

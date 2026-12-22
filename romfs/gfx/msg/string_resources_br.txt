@@ -150,3 +150,6 @@
 <SCREEN_TOGGLE_BOTTOM>Inferior</SCREEN_TOGGLE_BOTTOM>
 <SCREEN_TOGGLE_TOP>Superior</SCREEN_TOGGLE_TOP>
 <SCREEN_TOGGLE_BOTH>Ambas</SCREEN_TOGGLE_BOTH>
+<LITE_MODE>Modo leve</LITE_MODE>
+<INFO_LITE_MODE>Oculta miniaturas e comentários\npara sobrar mais memória\npara o vídeo. Vale para o\nque for carregado a partir de agora.</INFO_LITE_MODE>
+<LITE_NO_COMMENTS>Comentários desligados (modo leve)</LITE_NO_COMMENTS>

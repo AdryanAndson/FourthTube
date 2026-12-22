@@ -51,7 +51,7 @@ LIBRARY := library
 GFXBUILD	:=	$(ROMFS)/gfx
 TIME := $(shell date +"%Y-%m-%d %H:%M:%S %Z")
 #---------------------------------------------------------------------------------
-APP_VER					:= 1
+APP_VER					:= 2
 APP_TITLE				:= FourthTube Old
 APP_DESCRIPTION				:= YouTube client tuned for the Old 3DS
 APP_AUTHOR				:= The FourthTube Community
@@ -59,7 +59,7 @@ PRODUCT_CODE				:= CTR-TYO
 UNIQUE_ID				:= 0xBF7D3
 
 BANNER_AUDIO				:= resource/banner.wav
-BANNER_IMAGE				:= resource/banner.cgfx
+BANNER_IMAGE				:= resource/banner.png
 ICON        				:= resource/icon.png
 RSF_PATH				:= resource/app.rsf
 

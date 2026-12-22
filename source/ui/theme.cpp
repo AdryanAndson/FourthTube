@@ -105,6 +105,10 @@ void theme_apply(const std::string &theme_id) {
 		if (!load_theme_file("romfs:/themes/dark.json", next, false)) {
 			load_theme_file("romfs:/themes/light.json", next, false);
 		}
+	} else if (theme_id == "retro") {
+		if (!load_theme_file("romfs:/themes/retro.json", next, false)) {
+			load_theme_file("romfs:/themes/light.json", next, false);
+		}
 	} else if (theme_id == "custom") {
 		// Start from light defaults; custom theme can override base or individual colors
 		load_theme_file("romfs:/themes/light.json", next, false);

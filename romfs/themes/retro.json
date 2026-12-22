@@ -1,0 +1,22 @@
+{
+  "name": "Retro",
+  "dark_icons": true,
+  "colors": {
+    "text": "#FFF4DC",
+    "text_secondary": "#D8C9E0",
+    "text_muted": "#A79BC4",
+    "background": "#1B1638",
+    "background_pressed": "#3A2F66",
+    "surface_0": "#2A2250",
+    "surface_1": "#4A3D7C",
+    "surface_2": "#7A4FA8",
+    "surface_3": "#FFC861",
+    "link": "#7FE0C3",
+    "accent_positive": "#7FE0C350",
+    "accent_negative": "#FF6B4A50",
+    "menu_bg": "#33295F",
+    "menu_bg_selected": "#55469A",
+    "menu_line": "#FFC861",
+    "menu_border": "#2A2250"
+  }
+}

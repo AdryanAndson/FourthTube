@@ -187,6 +187,8 @@ struct YouTubeVideoDetail {
 };
 // this function does not load comments; call youtube_video_page_load_more_comments() if necessary
 YouTubeVideoDetail youtube_load_video_page(std::string url);
+// call when the streams of the video could not be opened, so that the next load tries another client
+void youtube_report_stream_failure(const std::string &url);
 
 struct YouTubeChannelDetail {
 	std::string id;

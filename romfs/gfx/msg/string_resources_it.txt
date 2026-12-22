@@ -150,3 +150,6 @@
 <SCREEN_TOGGLE_BOTTOM>Sotto</SCREEN_TOGGLE_BOTTOM>
 <SCREEN_TOGGLE_TOP>Sopra</SCREEN_TOGGLE_TOP>
 <SCREEN_TOGGLE_BOTH>Entrambi</SCREEN_TOGGLE_BOTH>
+<LITE_MODE>Modalità leggera</LITE_MODE>
+<INFO_LITE_MODE>Nasconde miniature e commenti\nper lasciare più memoria\nal video. Vale per ciò che\nviene caricato da ora in poi.</INFO_LITE_MODE>
+<LITE_NO_COMMENTS>Commenti disattivati (modalità leggera)</LITE_NO_COMMENTS>
