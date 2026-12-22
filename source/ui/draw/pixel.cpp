@@ -7,22 +7,23 @@ static C2D_Image icon_image[sizeof(PIXEL_ICON_POS) / sizeof(PIXEL_ICON_POS[0])];
 static Tex3DS_SubTexture icon_subtex[sizeof(PIXEL_ICON_POS) / sizeof(PIXEL_ICON_POS[0])];
 static Tex3DS_SubTexture solid_subtex;
 
-static Tex3DS_SubTexture atlas_region(int x, int y, int size) {
+static Tex3DS_SubTexture atlas_region(int x, int y, int width, int height) {
 	Tex3DS_SubTexture res;
-	res.width = res.height = size;
+	res.width = width;
+	res.height = height;
 	res.left = (float)x / PIXEL_ATLAS_WIDTH;
-	res.right = (float)(x + size) / PIXEL_ATLAS_WIDTH;
+	res.right = (float)(x + width) / PIXEL_ATLAS_WIDTH;
 	res.top = 1.0f - (float)y / PIXEL_ATLAS_HEIGHT;
-	res.bottom = 1.0f - (float)(y + size) / PIXEL_ATLAS_HEIGHT;
+	res.bottom = 1.0f - (float)(y + height) / PIXEL_ATLAS_HEIGHT;
 	return res;
 }
 void Pixel_init(C2D_Image atlas) {
 	C3D_TexSetFilter(atlas.tex, GPU_NEAREST, GPU_NEAREST);
-	solid_subtex = atlas_region(4, 4, 4);
+	solid_subtex = atlas_region(4, 4, 4, 4);
 	var_square_image[0].tex = atlas.tex;
 	var_square_image[0].subtex = &solid_subtex;
 	for (size_t i = 0; i < sizeof(PIXEL_ICON_POS) / sizeof(PIXEL_ICON_POS[0]); i++) {
-		icon_subtex[i] = atlas_region(PIXEL_ICON_POS[i][0], PIXEL_ICON_POS[i][1], PIXEL_ICON_SIZE);
+		icon_subtex[i] = atlas_region(PIXEL_ICON_POS[i][0], PIXEL_ICON_POS[i][1], PIXEL_ICON_SIZE, PIXEL_ICON_SIZE);
 		icon_image[i].tex = atlas.tex;
 		icon_image[i].subtex = &icon_subtex[i];
 	}
@@ -52,19 +53,60 @@ void Pixel_corners(u32 color, int x, int y, int width, int height, int step) {
 	rect(color, x + width - step, y + height - step, step, step);
 }
 
+static int glyph_index(u32 c) {
+	if (c >= 0x20 && c < 0x7F) {
+		return c - 0x20;
+	}
+	if ((c >> 8) == 0xC2 || (c >> 8) == 0xC3) { // U+0080 ~ U+00FF
+		int code = ((c >> 8) & 3) << 6 | (c & 0x3F);
+		return code >= 0xA0 ? 95 + code - 0xA0 : -1;
+	}
+	if ((c >> 16) == 0xE2) {
+		u32 code = 0x2000 | (c >> 8 & 0x3F) << 6 | (c & 0x3F);
+		for (size_t i = 0; i < sizeof(PIXEL_EXTRA_CHARS) / sizeof(PIXEL_EXTRA_CHARS[0]); i++) {
+			if (PIXEL_EXTRA_CHARS[i] == code) {
+				return 191 + i;
+			}
+		}
+	}
+	return -1;
+}
+static int font_index(float size) { return size < 0.475f ? 0 : size < 0.53f ? 1 : size < 0.58f ? 2 : 3; }
+bool Pixel_font_has(u32 c) { return glyph_index(c) != -1; }
+float Pixel_font_width(u32 c, float size) {
+	int index = glyph_index(c);
+	return index == -1 ? 0 : PIXEL_GLYPHS[font_index(size)][index].advance;
+}
+float Pixel_font_draw(u32 c, float size, float x, float y, u32 color) {
+	int index = glyph_index(c);
+	if (index == -1) {
+		return 0;
+	}
+	const PixelGlyph &glyph = PIXEL_GLYPHS[font_index(size)][index];
+	if (glyph.width) {
+		int baseline = (int)std::floor(y + 0.5f) + (int)(size * 23.4f + 0.5f);
+		Tex3DS_SubTexture subtex = atlas_region(glyph.x, glyph.y, glyph.width, glyph.height);
+		C2D_Image image = {var_square_image[0].tex, &subtex};
+		Draw_texture(image, color, (int)std::floor(x + 0.5f) + glyph.x_offset, baseline + glyph.y_offset, glyph.width,
+		             glyph.height);
+	}
+	return glyph.advance;
+}
+
 void Pixel_status_bar() {
 	rect(LIGHT0_BACK_COLOR, 0, 0, 400, 15);
 	Pixel_icon(PixelIcon::OWL, LIGHT3_BACK_COLOR, 4, 1);
 
 	char buf[48];
 	snprintf(buf, sizeof(buf), "%02d:%02d", var_hours, var_minutes);
-	Draw(buf, 21, -1, 0.5, 0.5, DEFAULT_TEXT_COLOR);
+	Draw(buf, 21, -1, 0.55, 0.55, DEFAULT_TEXT_COLOR);
+	int date_x = 21 + Draw_get_width(buf, 0.55) + 8;
 	if (var_show_fps) {
 		snprintf(buf, sizeof(buf), "%02d/%02d  %d FPS", var_days, var_months, (int)Draw_query_fps());
 	} else {
 		snprintf(buf, sizeof(buf), "%02d/%02d", var_days, var_months);
 	}
-	Draw(buf, 60, 0, 0.45, 0.45, LIGHT0_TEXT_COLOR);
+	Draw(buf, date_x, 0, 0.45, 0.45, LIGHT0_TEXT_COLOR);
 
 	// battery : 5 blocks
 	int level = std::max(0, std::min(100, (int)var_battery_level_raw));
@@ -113,7 +155,7 @@ void Pixel_player_bar(const PixelPlayerBar &bar, int y, int height) {
 	Pixel_icon(PixelIcon::EXPAND, DEFAULT_TEXT_COLOR, 320 - 20, center - 6);
 
 	float time_x = bar.bar_x_r + 3;
-	Draw_x_centered(bar.time, time_x, time_x + bar.time_width, y - 1, 0.4, 0.4, DEFAULT_TEXT_COLOR);
+	Draw_x_centered(bar.time, time_x, time_x + bar.time_width, y - 2, 0.4, 0.4, DEFAULT_TEXT_COLOR);
 	Draw_x_centered(bar.duration, time_x, time_x + bar.time_width, center - 2, 0.4, 0.4, LIGHT0_TEXT_COLOR);
 
 	int width = bar.bar_x_r - bar.bar_x_l;

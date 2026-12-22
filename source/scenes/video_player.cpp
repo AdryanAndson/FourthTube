@@ -13,6 +13,7 @@
 #include "network_decoder/thumbnail_loader.hpp"
 #include "util/async_task.hpp"
 #include "util/misc_tasks.hpp"
+#include "data_io/history.hpp"
 #include "util/util.hpp"
 #include "data_io/subscription_util.hpp"
 
@@ -757,7 +758,7 @@ debug_info_view =
 
 #define TITLE_MAX_WIDTH (320 - SMALL_MARGIN * 2)
 #define DESC_MAX_WIDTH (320 - SMALL_MARGIN * 2)
-#define SUGGESTION_TITLE_MAX_WIDTH (320 - (VIDEO_LIST_THUMBNAIL_WIDTH + SMALL_MARGIN))
+#define SUGGESTION_TITLE_MAX_WIDTH VIDEO_LIST_TEXT_WIDTH
 #define COMMENT_MAX_WIDTH (320 - (POST_ICON_SIZE + 2 * SMALL_MARGIN))
 #define REPLY_INDENT 25
 #define REPLY_MAX_WIDTH (320 - REPLY_INDENT - (REPLY_ICON_SIZE + 2 * SMALL_MARGIN))
@@ -1845,6 +1846,21 @@ debug_info_view =
     }
 
     // START : functions called from old3ds_guard.cpp
+    void video_guard_save_position() {
+	    static int calls = 0;
+	    small_resource_lock.lock();
+	    if (var_history_enabled && vid_play_request && network_decoder.ready && !vid_change_video_request &&
+	        !playing_video_info.is_livestream && vid_duration > 0 && vid_current_pos > 5) {
+		    // almost at the end -> start from the beginning the next time
+		    bool finished = eof_reached || vid_current_pos > vid_duration * 0.95;
+		    history_set_position(playing_video_info.id, finished ? 0 : (int)vid_current_pos);
+		    if (++calls >= 60) { // the SD card is only written about once a minute
+			    calls = 0;
+			    misc_tasks_request(TASK_SAVE_HISTORY);
+		    }
+	    }
+	    small_resource_lock.unlock();
+    }
     void video_guard_trim_cache() {
 	    small_resource_lock.lock();
 	    trim_video_info_cache();
@@ -2233,6 +2249,12 @@ debug_info_view =
 				    }
 			    }
 
+			    if (seek_at_init_request < 0 && var_history_enabled && !playing_video_info.is_livestream) {
+				    int last_position = history_get_position(playing_video_info.id);
+				    if (last_position >= 15) { // continue where the video was left
+					    seek_at_init_request = last_position;
+				    }
+			    }
 			    if (seek_at_init_request >= 0) {
 				    vid_seek_request = true;
 				    vid_seek_pos = seek_at_init_request;

@@ -94,9 +94,9 @@
 <UPDATE_FAIL>Falha ao atualizar</UPDATE_FAIL>
 <EXIT_CONFIRM>Tem certeza que deseja sair?</EXIT_CONFIRM>
 <NOT_A_YOUTUBE_URL>Não é uma URL do YouTube</NOT_A_YOUTUBE_URL>
-<MY_VIEW_COUNT_WITH_NUMBER>%0 visualização(ões)</MY_VIEW_COUNT_WITH_NUMBER>
-<BY_LAST_WATCH_TIME>Por data</BY_LAST_WATCH_TIME>
-<BY_MY_VIEW_COUNT>Por visualizações</BY_MY_VIEW_COUNT>
+<MY_VIEW_COUNT_WITH_NUMBER>%0x visto</MY_VIEW_COUNT_WITH_NUMBER>
+<BY_LAST_WATCH_TIME>Recentes</BY_LAST_WATCH_TIME>
+<BY_MY_VIEW_COUNT>Mais vistos</BY_MY_VIEW_COUNT>
 <LATEST>Mais recentes</LATEST>
 <POPULAR>Populares</POPULAR>
 <OLDEST>Mais antigos</OLDEST>
@@ -129,7 +129,7 @@
 <PLAYER_RESPONSE>Dados do app a usar</PLAYER_RESPONSE>
 <INFO_DISABLE_PULL_TO_REFRESH>Desativa o puxar para atualizar em todas as abas.\nQuando ativado, mostra um botão de recarregar\nna aba Novos.</INFO_DISABLE_PULL_TO_REFRESH>
 <INFO_ECO_MODE>Economiza bateria reduzindo\na frequência de atualização da tela.\nQuando ativado, a tela só é\nredesenhada quando o conteúdo muda.</INFO_ECO_MODE>
-<INFO_PLAYER_RESPONSE>Altera o cliente simulado.\nAndroid VR é usado quando logado,\nignorando esta configuração.</INFO_PLAYER_RESPONSE>
+<INFO_PLAYER_RESPONSE>Acesso usado para abrir os vídeos.\nSe um falhar, os outros são\ntentados automaticamente.</INFO_PLAYER_RESPONSE>
 <INFO_OAUTH>Acessa o YouTube usando\ncliente Android VR.\nRetorna automaticamente para\ncliente Android não autenticado\nse os vídeos não puderem ser reproduzidos,\ncomo vídeos infantis.</INFO_OAUTH>
 <OAUTH>Login do YouTube</OAUTH>
 <OAUTH_LOGIN>Entrar no YouTube</OAUTH_LOGIN>

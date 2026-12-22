@@ -103,8 +103,8 @@ void draw_overlay_menu(int y) {
 				Pixel_button(style.second, tile.x, tile.y, tile.width, tile.height, 3);
 			}
 			Pixel_icon(style.first, PIXEL_INK, tile.x + (tile.width - 24) / 2, tile.y + 4 + offset, 2);
-			float text_size = std::min(0.45f, 0.45f * (tile.width - 14) / Draw_get_width(contents[i].string, 0.45));
-			Draw_x_centered(contents[i].string, tile.x, tile.x + tile.width, tile.y + 28 + offset, text_size, 0.45,
+			float text_size = Draw_get_width(contents[i].string, 0.5) <= tile.width - 8 ? 0.5 : 0.45;
+			Draw_x_centered(contents[i].string, tile.x, tile.x + tile.width, tile.y + 28 + offset, text_size, text_size,
 			                PIXEL_INK);
 		}
 	}

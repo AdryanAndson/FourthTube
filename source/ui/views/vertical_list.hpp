@@ -15,6 +15,9 @@ struct VerticalListView : public FixedWidthView {
 	// these are thumbnail-related variables, not used if do_thumbnail_update == false
 	int thumbnail_loaded_l = 0;
 	int thumbnail_loaded_r = 0;
+	int last_displayed_l = -1;
+	int last_displayed_r = -1;
+	bool last_lite_mode = false;
 	int thumbnail_max_request = 1;
 	SceneType thumbnail_scene;
 

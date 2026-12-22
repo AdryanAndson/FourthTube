@@ -10,6 +10,7 @@ void VideoPlayer_resume(std::string arg);
 bool video_is_playing(void);
 
 // used by old3ds_guard.cpp
+void video_guard_save_position();
 void video_guard_trim_cache();
 std::string video_guard_status();
 bool video_guard_is_lagging();

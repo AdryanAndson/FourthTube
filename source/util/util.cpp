@@ -149,8 +149,8 @@ std::vector<std::string> truncate_str(std::string input_str, int max_width, int 
 			separate = true;
 		} else {
 			u64 last_char = words.back().back();
-			// either last_char or next char is multibyte or whitespace
-			separate = (last_char >> 8) || (input[i] >> 8) || (last_char == (u8)' ') || (input[i] == (u8)' ');
+			// around whitespaces and CJK characters (3+ bytes), but not around accented letters (2 bytes)
+			separate = (last_char >> 16) || (input[i] >> 16) || (last_char == (u8)' ') || (input[i] == (u8)' ');
 		}
 		if (separate) {
 			words.push_back({input[i]});

@@ -46,7 +46,8 @@ void load_watch_history() {
 			HistoryVideo cur_video;
 			cur_video.id = video["id"].string_value();
 			cur_video.title = video["title"].string_value();
-			cur_video.title_lines = truncate_str(cur_video.title, 320 - VIDEO_LIST_THUMBNAIL_WIDTH - 6, 2, 0.5, 0.5);
+			cur_video.title_lines = truncate_str(cur_video.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5);
+			cur_video.position = video["position"].int_value();
 			cur_video.author_name = video["author_name"].string_value();
 			cur_video.length_text = video["length"].string_value();
 			cur_video.my_view_count = video["my_view_count"].int_value();
@@ -87,6 +88,8 @@ void save_watch_history() {
 		cur_json.AddMember("id", video.id, allocator);
 		cur_json.AddMember("title", video.title, allocator);
 		cur_json.AddMember("author_name", video.author_name, allocator);
+		cur_json.AddMember("length", video.length_text, allocator);
+		cur_json.AddMember("position", Value(video.position), allocator);
 		cur_json.AddMember("my_view_count", Value(video.my_view_count), allocator);
 		cur_json.AddMember("last_watch_time", std::to_string(video.last_watch_time),
 		                   allocator); // string value because we have to deal with u32 value, not int
@@ -105,12 +108,13 @@ void save_watch_history() {
 }
 void add_watched_video(HistoryVideo video) {
 	if (var_history_enabled) {
-		video.title_lines = truncate_str(video.title, 320 - VIDEO_LIST_THUMBNAIL_WIDTH - 6, 2, 0.5, 0.5);
+		video.title_lines = truncate_str(video.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5);
 		resource_lock.lock();
 		bool found = false;
 		for (auto &i : watch_history) {
 			if (i.id == video.id) {
 				int my_view_count = i.my_view_count + 1;
+				video.position = i.position;
 				i = video;
 				i.my_view_count = my_view_count;
 				found = true;
@@ -124,6 +128,28 @@ void add_watched_video(HistoryVideo video) {
 		          [](const HistoryVideo &i, const HistoryVideo &j) { return i.last_watch_time > j.last_watch_time; });
 		resource_lock.unlock();
 	}
+}
+void history_set_position(const std::string &id, int position) {
+	resource_lock.lock();
+	for (auto &i : watch_history) {
+		if (i.id == id) {
+			i.position = position;
+			break;
+		}
+	}
+	resource_lock.unlock();
+}
+int history_get_position(const std::string &id) {
+	int res = 0;
+	resource_lock.lock();
+	for (auto &i : watch_history) {
+		if (i.id == id) {
+			res = i.position;
+			break;
+		}
+	}
+	resource_lock.unlock();
+	return res;
 }
 void history_erase_by_id(const std::string &id) {
 	resource_lock.lock();

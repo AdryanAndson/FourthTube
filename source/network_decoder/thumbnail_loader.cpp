@@ -310,10 +310,6 @@ void thumbnail_downloader_thread_func(void *arg) {
 		std::sort(download_list.begin(), download_list.end(),
 		          [](const auto &i, const auto &j) { return i.priority > j.priority; });
 
-		std::string priority_str;
-		for (auto i : download_list) {
-			priority_str += std::to_string(i.priority) + " ";
-		}
 		if (download_list[0].priority >=
 		    PRIORITY_ACTIVE_SCENE + PRIORITY_FOREGROUND) { // load thumbnails in the foreground first
 			while (download_list.back().priority < PRIORITY_ACTIVE_SCENE + PRIORITY_FOREGROUND) {

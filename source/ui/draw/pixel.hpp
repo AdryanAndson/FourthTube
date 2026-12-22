@@ -26,6 +26,13 @@ void Pixel_icon(PixelIcon icon, u32 color, int x, int y, int scale = 1);
 // cover the corners of an image so that they look stepped too
 void Pixel_corners(u32 color, int x, int y, int width, int height, int step = 2);
 
+// Text made of bitmap glyphs that are never scaled. `c` is a UTF-8 character packed in a u32, `size` as in Draw().
+// Only Latin characters are available, the others are drawn by external_font.cpp.
+bool Pixel_font_has(u32 c);
+float Pixel_font_width(u32 c, float size);
+// returns the advance width
+float Pixel_font_draw(u32 c, float size, float x, float y, u32 color);
+
 void Pixel_status_bar();
 void Pixel_now_playing(const std::string &title, const std::string &author, float progress);
 

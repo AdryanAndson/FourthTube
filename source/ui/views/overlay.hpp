@@ -1,6 +1,7 @@
 #pragma once
 #include <functional>
 #include "view.hpp"
+#include "../ui_common.hpp"
 
 // for margin
 struct OverlayView : public FixedSizeView {
@@ -39,6 +40,7 @@ struct OverlayView : public FixedSizeView {
 
 	void draw_() const override {
 		Draw_texture(var_square_image[0], 0x90000000, x0, y0, x1 - x0, y1 - y0);
+		Pixel_box(LIGHT3_BACK_COLOR, content_x() - 3, content_y() - 3, subview->get_width() + 6, subview->get_height() + 6, 3);
 		subview->draw(content_x(), content_y());
 	}
 	void update_(Hid_info key) override {

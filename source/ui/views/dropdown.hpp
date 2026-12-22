@@ -116,7 +116,7 @@ struct DropdownView : public FixedWidthView {
 			if (has_info) {
 				double title_width = Draw_get_width(title, 0.5);
 				double info_x = x0 + SMALL_MARGIN + title_width + 5;
-				Draw("ⓘ", info_x, y0, 0.45, 0.5, COLOR_LINK);
+				Pixel_icon(PixelIcon::ABOUT, COLOR_LINK, info_x, y0 + 1);
 			}
 		}
 
@@ -161,7 +161,7 @@ struct DropdownView : public FixedWidthView {
 		if (has_info && key.p_touch && key.touch_y >= y0 && key.touch_y < y0 + get_title_height()) {
 			double title_width = Draw_get_width(title, 0.5);
 			double info_x = x0 + SMALL_MARGIN + title_width + 5;
-			double info_width = Draw_get_width("ⓘ", 0.45);
+			double info_width = PIXEL_ICON_SIZE;
 
 			if (key.touch_x >= info_x - 3 && key.touch_x < info_x + info_width + 3) {
 				extern void (*show_info_popup_callback)(const std::string &, int);

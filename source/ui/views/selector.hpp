@@ -103,7 +103,7 @@ struct SelectorView : public FixedSizeView {
 		if (has_info) {
 			double title_width = Draw_get_width(title, 0.5);
 			double info_x = x0 + SMALL_MARGIN + title_width + 5;
-			Draw("ⓘ", info_x, y0, 0.45, 0.5, COLOR_LINK);
+			Pixel_icon(PixelIcon::ABOUT, COLOR_LINK, info_x, y0 + 1);
 		}
 
 		if (button_num > 0) {
@@ -114,7 +114,8 @@ struct SelectorView : public FixedSizeView {
 			Pixel_button(color, button_x_left(selected_button), button_y_pos(), button_x_size(), button_y_size());
 		}
 		for (int i = 0; i < button_num; i++) {
-			Draw_x_centered(button_texts[i], button_x_left(i), button_x_right(i), button_y_pos(), 0.5, 0.5,
+			Draw_x_centered(button_texts[i], button_x_left(i), button_x_right(i),
+			                (int)(button_y_pos() + (button_y_size() - 17) / 2), 0.5, 0.5,
 			                i != selected_button ? LIGHT0_TEXT_COLOR
 			                : isBoolean_         ? PIXEL_INK
 			                                     : DEFAULT_BACK_COLOR);
@@ -124,7 +125,7 @@ struct SelectorView : public FixedSizeView {
 		if (has_info && key.p_touch && key.touch_y >= y0 && key.touch_y < y0 + get_title_height()) {
 			double title_width = Draw_get_width(title, 0.5);
 			double info_x = x0 + SMALL_MARGIN + title_width + 5;
-			double info_width = Draw_get_width("ⓘ", 0.45);
+			double info_width = PIXEL_ICON_SIZE;
 
 			if (key.touch_x >= info_x - 3 && key.touch_x < info_x + info_width + 3) {
 				extern void (*show_info_popup_callback)(const std::string &, int);

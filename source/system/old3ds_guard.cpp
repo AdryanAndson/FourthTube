@@ -35,7 +35,7 @@ void old3ds_diag_write(const std::string &str) {
 	diag_lock.lock();
 	if (diag_ready) {
 		// open and close each time so that the last lines survive a crash
-		FILE *fp = fopen(diag_path().c_str(), "a");
+		FILE *fp = fopen(diag_path().c_str(), "ab");
 		if (fp) {
 			fseek(fp, 0, SEEK_END);
 			if (ftell(fp) < DIAG_MAX_SIZE) {
@@ -83,6 +83,7 @@ void old3ds_guard_tick() {
 	if (seconds++ % DIAG_INTERVAL_SECONDS == 0) {
 		old3ds_diag_write(memory_status());
 	}
+	video_guard_save_position();
 	if (var_is_new3ds) {
 		return;
 	}

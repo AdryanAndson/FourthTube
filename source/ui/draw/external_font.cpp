@@ -1,4 +1,5 @@
 #include "headers.hpp"
+#include "ui/draw/pixel.hpp"
 #include <numeric>
 
 #define DEF_EXTFONT_INIT_STR (std::string) "Extfont/Init"
@@ -348,7 +349,11 @@ struct FontTable {
 
 	bool is_font_available(int index) { return font_images[index].subtex; }
 	float get_width_by_index(int index) { return font_images[index].subtex->width; }
+	// `size` is 1.56 times the one passed to Draw()
 	float get_width_one(u32 c, float size) {
+		if (Pixel_font_has(c)) {
+			return Pixel_font_width(c, size / 1.56f);
+		}
 		u32 index = char_to_font_index(c);
 		// out of bounds or font not loaded/unused character -> the width of <?>
 		if (index != (u32)-1) {
@@ -387,6 +392,10 @@ struct FontTable {
 		for (size_t i = 0; i < len; i++) {
 			if (!s[i]) {
 				break;
+			}
+			if (Pixel_font_has(s[i])) {
+				x_offset += Pixel_font_draw(s[i], texture_size_x / 1.56f, x + x_offset, y, abgr8888);
+				continue;
 			}
 			u32 index = char_to_font_index(s[i]);
 			if (index == (u32)-1) {

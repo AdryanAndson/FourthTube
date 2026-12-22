@@ -22,6 +22,7 @@ void VerticalListView::recursive_delete_subviews() {
 		}
 		thumbnail_loaded_l = 0;
 		thumbnail_loaded_r = 0;
+		last_displayed_l = last_displayed_r = -1;
 	}
 	for (auto view : views) {
 		view->recursive_delete_subviews();
@@ -48,6 +49,7 @@ void VerticalListView::swap_views(const std::vector<View *> &new_views) {
 		delete view;
 	}
 	views = new_views;
+	last_displayed_l = last_displayed_r = -1;
 	// try to keep current thumbnail_loaded_l and thumbnail_loaded_r
 	thumbnail_loaded_r = std::min<int>(thumbnail_loaded_r, new_views.size());
 	thumbnail_loaded_l = std::min(thumbnail_loaded_l, thumbnail_loaded_r);
@@ -143,6 +145,18 @@ void VerticalListView::update_(Hid_info key) {
 		}
 		int request_target_l = std::max(0, displayed_l - (thumbnail_max_request - (displayed_r - displayed_l)) / 2);
 		int request_target_r = std::min(video_num, request_target_l + thumbnail_max_request);
+		bool lite_mode_left = last_lite_mode && !var_lite_mode;
+		last_lite_mode = var_lite_mode;
+		if (lite_mode_left) { // nothing was requested in the lite mode, so start over
+			request_target_l = std::min(request_target_l, video_num);
+			thumbnail_loaded_r = thumbnail_loaded_l = std::min(thumbnail_loaded_l, video_num);
+		}
+		if (request_target_l == thumbnail_loaded_l && request_target_r == thumbnail_loaded_r &&
+		    displayed_l == last_displayed_l && displayed_r == last_displayed_r) {
+			return;
+		}
+		last_displayed_l = displayed_l;
+		last_displayed_r = displayed_r;
 		// transition from [thumbnail_loaded_l, thumbnail_loaded_r) to [request_target_l, request_target_r)
 		std::set<int> new_indexes, cancelling_indexes;
 		for (int i = thumbnail_loaded_l; i < thumbnail_loaded_r; i++) {

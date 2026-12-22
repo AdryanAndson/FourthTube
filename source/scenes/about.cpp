@@ -40,6 +40,8 @@ const std::vector<std::string> license_lines = {
 };
 const std::vector<std::pair<std::string, std::vector<std::string>>> third_party_licenses = {
     {"FFmpeg", {"by the FFmpeg developers under LGPLv2"}},
+    {"Helvetica bitmap fonts",
+     {"Copyright 1984-1989, 1994 Adobe Systems Incorporated", "Copyright 1988, 1994 Digital Equipment Corporation"}},
     {"rapidjson", {"by Tencent and Milo Yip under MIT license"}},
     {"libctru", {"by devkitPro under zlib License"}},
     {"libcurl", {"by Daniel Stenberg and many contributors", "under the curl license"}},
