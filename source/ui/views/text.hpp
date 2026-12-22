@@ -61,6 +61,11 @@ struct TextView : public FixedSizeView {
 		this->icon = (int)icon;
 		return this;
 	}
+	std::function<PixelIcon()> get_icon; // centered, for buttons without text
+	TextView *set_get_icon(std::function<PixelIcon()> get_icon) {
+		this->get_icon = get_icon;
+		return this;
+	}
 	bool is_boxed = false; // draw the background with stepped corners even if it doesn't look like a button
 	TextView *set_is_boxed(bool is_boxed) {
 		this->is_boxed = is_boxed;
@@ -87,6 +92,10 @@ struct TextView : public FixedSizeView {
 	}
 
 	void draw_() const override {
+		if (get_icon) {
+			Pixel_icon(get_icon(), get_text_color(), (int)((x0 + x1 - PIXEL_ICON_SIZE) / 2),
+			           (int)((y0 + y1 - PIXEL_ICON_SIZE) / 2));
+		}
 		if (icon != -1) {
 			Pixel_icon((PixelIcon)icon, get_text_color(), x0 + 4, (int)((y0 + y1 - PIXEL_ICON_SIZE) / 2));
 		}

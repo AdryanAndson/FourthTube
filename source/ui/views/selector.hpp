@@ -113,9 +113,15 @@ struct SelectorView : public FixedSizeView {
 			u32 color = !isBoolean_ ? LIGHT3_BACK_COLOR : selected_button == 0 ? PIXEL_CORAL : PIXEL_MINT;
 			Pixel_button(color, button_x_left(selected_button), button_y_pos(), button_x_size(), button_y_size());
 		}
+		float text_size = 0.5;
+		for (int i = 0; i < button_num; i++) {
+			if (Draw_get_width(button_texts[i], 0.5) > button_x_size() - 2) {
+				text_size = 0.45;
+			}
+		}
 		for (int i = 0; i < button_num; i++) {
 			Draw_x_centered(button_texts[i], button_x_left(i), button_x_right(i),
-			                (int)(button_y_pos() + (button_y_size() - 17) / 2), 0.5, 0.5,
+			                (int)(button_y_pos() + (button_y_size() - 17) / 2), text_size, text_size,
 			                i != selected_button ? LIGHT0_TEXT_COLOR
 			                : isBoolean_         ? PIXEL_INK
 			                                     : DEFAULT_BACK_COLOR);

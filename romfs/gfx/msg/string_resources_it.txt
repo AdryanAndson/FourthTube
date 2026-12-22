@@ -153,3 +153,5 @@
 <LITE_MODE>Modalità leggera</LITE_MODE>
 <INFO_LITE_MODE>Nasconde miniature e commenti\nper lasciare più memoria\nal video. Vale per ciò che\nviene caricato da ora in poi.</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>Commenti disattivati (modalità leggera)</LITE_NO_COMMENTS>
+<FAVORITES>Preferiti</FAVORITES>
+<NO_FAVORITES>Tocca la stella di un video</NO_FAVORITES>

@@ -42,9 +42,16 @@ void Pixel_box(u32 color, int x, int y, int width, int height, int step) {
 void Pixel_button(u32 color, int x, int y, int width, int height, int step) {
 	Pixel_box(color, x, y, width, height, step);
 	rect(0x38000000, x + step, y + height - 2, width - step * 2, 2);
+	rect(0x20FFFFFF, x + step, y, width - step * 2, 1);
 }
 void Pixel_icon(PixelIcon icon, u32 color, int x, int y, int scale) {
 	Draw_texture(icon_image[(int)icon], color, x, y, PIXEL_ICON_SIZE * scale, PIXEL_ICON_SIZE * scale);
+}
+void Pixel_big_icon(PixelBigIcon icon, u32 color, int x, int y) {
+	Tex3DS_SubTexture subtex =
+	    atlas_region(PIXEL_BIG_ICON_X((int)icon), PIXEL_BIG_ICON_Y, PIXEL_BIG_ICON_SIZE, PIXEL_BIG_ICON_SIZE);
+	C2D_Image image = {var_square_image[0].tex, &subtex};
+	Draw_texture(image, color, x, y, PIXEL_BIG_ICON_SIZE, PIXEL_BIG_ICON_SIZE);
 }
 void Pixel_corners(u32 color, int x, int y, int width, int height, int step) {
 	rect(color, x, y, step, step);
@@ -127,6 +134,24 @@ void Pixel_status_bar() {
 	if (var_eco_mode) {
 		Pixel_icon(PixelIcon::LEAF, PIXEL_MINT, 301, 1);
 	}
+}
+
+bool Pixel_is_daytime() { return var_hours >= 6 && var_hours < 18; }
+int Pixel_owl_frame(bool music) {
+	u32 time = osGetTime() % 6000;
+	bool blink = time < 160 || (time >= 320 && time < 440); // two quick blinks
+	return (blink ? 1 : 0) | (music && time / 600 % 2 ? 2 : 0);
+}
+void Pixel_scene(const PixelScene &scene, bool music, int frame) {
+	Draw_texture(scene.images[Pixel_is_daytime() ? 0 : 1], 0, 15, 400, 225);
+	PixelOwl pose = music ? (frame & 1 ? PixelOwl::MUSIC_BLINK : PixelOwl::MUSIC)
+	                      : (frame & 1 ? PixelOwl::BLINK : PixelOwl::NORMAL);
+	Draw_texture(scene.images[2 + (int)pose], 164, music ? 118 + (frame & 2) : 141, 72, 76);
+}
+void Pixel_empty_list(const std::string &message, int y) {
+	Pixel_box(LIGHT0_BACK_COLOR, 132, y, 56, 56, 4);
+	Pixel_icon(PixelIcon::OWL, LIGHT2_BACK_COLOR, 142, y + 10, 3);
+	Draw_x_centered(message, 0, 320, y + 60, 0.5, 0.5, LIGHT1_TEXT_COLOR);
 }
 
 void Pixel_now_playing(const std::string &title, const std::string &author, float progress) {

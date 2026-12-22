@@ -69,20 +69,20 @@ static int content_at(int x, int y) {
 	}
 	return -1;
 }
-static std::pair<PixelIcon, u32> get_tile_style(Content::Type type) {
+static std::pair<PixelBigIcon, u32> get_tile_style(Content::Type type) {
 	switch (type) {
 	case Content::Type::HOME:
-		return {PixelIcon::HOME, PIXEL_CORAL};
+		return {PixelBigIcon::HOME, PIXEL_CORAL};
 	case Content::Type::SEARCH:
-		return {PixelIcon::SEARCH, PIXEL_MINT};
+		return {PixelBigIcon::SEARCH, PIXEL_MINT};
 	case Content::Type::HISTORY:
-		return {PixelIcon::HISTORY, PIXEL_AMBER};
+		return {PixelBigIcon::HISTORY, PIXEL_AMBER};
 	case Content::Type::SETTINGS:
-		return {PixelIcon::SETTINGS, PIXEL_VIOLET};
+		return {PixelBigIcon::SETTINGS, PIXEL_VIOLET};
 	case Content::Type::ABOUT:
-		return {PixelIcon::ABOUT, PIXEL_SKY};
+		return {PixelBigIcon::ABOUT, PIXEL_SKY};
 	default:
-		return {PixelIcon::EXIT, PIXEL_ROSE};
+		return {PixelBigIcon::EXIT, PIXEL_ROSE};
 	}
 }
 
@@ -102,7 +102,7 @@ void draw_overlay_menu(int y) {
 			} else {
 				Pixel_button(style.second, tile.x, tile.y, tile.width, tile.height, 3);
 			}
-			Pixel_icon(style.first, PIXEL_INK, tile.x + (tile.width - 24) / 2, tile.y + 4 + offset, 2);
+			Pixel_big_icon(style.first, PIXEL_INK, tile.x + (tile.width - 24) / 2, tile.y + 4 + offset);
 			float text_size = Draw_get_width(contents[i].string, 0.5) <= tile.width - 8 ? 0.5 : 0.45;
 			Draw_x_centered(contents[i].string, tile.x, tile.x + tile.width, tile.y + 28 + offset, text_size, text_size,
 			                PIXEL_INK);

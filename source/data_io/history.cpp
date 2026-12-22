@@ -48,6 +48,7 @@ void load_watch_history() {
 			cur_video.title = video["title"].string_value();
 			cur_video.title_lines = truncate_str(cur_video.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5);
 			cur_video.position = video["position"].int_value();
+			cur_video.favorite = video["favorite"].int_value();
 			cur_video.author_name = video["author_name"].string_value();
 			cur_video.length_text = video["length"].string_value();
 			cur_video.my_view_count = video["my_view_count"].int_value();
@@ -89,6 +90,7 @@ void save_watch_history() {
 		cur_json.AddMember("title", video.title, allocator);
 		cur_json.AddMember("author_name", video.author_name, allocator);
 		cur_json.AddMember("length", video.length_text, allocator);
+		cur_json.AddMember("favorite", Value((int)video.favorite), allocator);
 		cur_json.AddMember("position", Value(video.position), allocator);
 		cur_json.AddMember("my_view_count", Value(video.my_view_count), allocator);
 		cur_json.AddMember("last_watch_time", std::to_string(video.last_watch_time),
@@ -115,6 +117,7 @@ void add_watched_video(HistoryVideo video) {
 			if (i.id == video.id) {
 				int my_view_count = i.my_view_count + 1;
 				video.position = i.position;
+				video.favorite = i.favorite;
 				i = video;
 				i.my_view_count = my_view_count;
 				found = true;
@@ -136,6 +139,37 @@ void history_set_position(const std::string &id, int position) {
 			i.position = position;
 			break;
 		}
+	}
+	resource_lock.unlock();
+}
+bool history_is_favorite(const std::string &id) {
+	bool res = false;
+	resource_lock.lock();
+	for (auto &i : watch_history) {
+		if (i.id == id) {
+			res = i.favorite;
+			break;
+		}
+	}
+	resource_lock.unlock();
+	return res;
+}
+void history_toggle_favorite(HistoryVideo video) {
+	video.title_lines = truncate_str(video.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5);
+	resource_lock.lock();
+	bool found = false;
+	for (auto &i : watch_history) {
+		if (i.id == video.id) {
+			i.favorite = !i.favorite;
+			found = true;
+			break;
+		}
+	}
+	if (!found) { // the history is disabled or was erased
+		video.favorite = true;
+		video.my_view_count = 0;
+		video.last_watch_time = time(NULL);
+		watch_history.push_back(video);
 	}
 	resource_lock.unlock();
 }
@@ -164,7 +198,16 @@ void history_erase_by_id(const std::string &id) {
 }
 void history_erase_all() {
 	resource_lock.lock();
-	watch_history.clear();
+	// favorites are kept, but not as watched videos
+	std::vector<HistoryVideo> favorites;
+	for (auto &video : watch_history) {
+		if (video.favorite) {
+			favorites.push_back(video);
+			favorites.back().my_view_count = 0;
+			favorites.back().position = 0;
+		}
+	}
+	watch_history = favorites;
 	resource_lock.unlock();
 }
 // ------------------------------------------------

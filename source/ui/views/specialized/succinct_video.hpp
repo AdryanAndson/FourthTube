@@ -26,6 +26,11 @@ struct SuccinctVideoView : public FixedSizeView {
 	std::string thumbnail_url;
 
 	bool is_playlist = false;
+	float progress = 0; // how much of it has been watched, 0 ~ 1
+	SuccinctVideoView *set_progress(float progress) {
+		this->progress = progress;
+		return this;
+	}
 
 	SuccinctVideoView(double x0, double y0, double width, double height)
 	    : View(x0, y0), FixedSizeView(x0, y0, width, height) {}
@@ -85,11 +90,17 @@ struct SuccinctVideoView : public FixedSizeView {
 		u32 outside = DEFAULT_BACK_COLOR;
 		Draw_texture(var_square_image[0], outside, thumb_x, (int)y0, 2, 2);
 		Draw_texture(var_square_image[0], outside, thumb_x, (int)y0 + thumb_height - 2, 2, 2);
+		if (progress > 0) {
+			Draw_texture(var_square_image[0], PIXEL_INK, thumb_x + 2, (int)y0 + thumb_height - 3, thumb_width - 2, 3);
+			Draw_texture(var_square_image[0], PIXEL_CORAL, thumb_x + 2, (int)y0 + thumb_height - 3,
+			             (thumb_width - 2) * std::min(1.0f, progress), 3);
+		}
 		if (bottom_right_overlay.size()) {
 			int overlay_width = Draw_get_width(bottom_right_overlay, DURATION_FONT_SIZE) + 6;
 			int overlay_x = thumb_x + thumb_width - overlay_width - 2;
-			Pixel_box(PIXEL_INK, overlay_x, y0 + thumb_height - 13, overlay_width, 11, 1);
-			Draw(bottom_right_overlay, overlay_x + 3, y0 + thumb_height - 13, DURATION_FONT_SIZE, DURATION_FONT_SIZE,
+			int overlay_y = y0 + thumb_height - (progress > 0 ? 16 : 13);
+			Pixel_box(PIXEL_INK, overlay_x, overlay_y, overlay_width, 11, 1);
+			Draw(bottom_right_overlay, overlay_x + 3, overlay_y, DURATION_FONT_SIZE, DURATION_FONT_SIZE,
 			     (u32)-1);
 		}
 		int text_x = thumb_x + thumb_width + 5;

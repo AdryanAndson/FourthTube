@@ -19,9 +19,11 @@ enum class PixelIcon {
 	MUSIC,
 	LEAF,
 	OWL,
+	STAR,
+	STAR_EMPTY,
 };
 // top-left corner of each icon in the atlas
-static const unsigned char PIXEL_ICON_POS[][2] = {{14, 0}, {28, 0}, {42, 0}, {56, 0}, {70, 0}, {84, 0}, {98, 0}, {112, 0}, {126, 0}, {140, 0}, {154, 0}, {168, 0}, {182, 0}, {196, 0}};
+static const unsigned char PIXEL_ICON_POS[][2] = {{14, 0}, {28, 0}, {42, 0}, {56, 0}, {70, 0}, {84, 0}, {98, 0}, {112, 0}, {126, 0}, {140, 0}, {154, 0}, {168, 0}, {182, 0}, {196, 0}, {210, 0}, {224, 0}};
 
 #define PIXEL_FONT_NUM 4
 #define PIXEL_GLYPH_NUM 200
@@ -243,3 +245,15 @@ static const PixelGlyph PIXEL_GLYPHS[PIXEL_FONT_NUM][PIXEL_GLYPH_NUM] = {
         {177, 150, 6, 3, 1, -11, 7}, {184, 150, 4, 4, 1, -6, 6}, {189, 150, 10, 2, 2, -2, 14}, {200, 150, 10, 11, 0, -11, 11},
     },
 };
+
+#define PIXEL_BIG_ICON_SIZE 24
+enum class PixelBigIcon {
+	HOME,
+	SEARCH,
+	HISTORY,
+	SETTINGS,
+	ABOUT,
+	EXIT,
+};
+#define PIXEL_BIG_ICON_X(i) ((i) * 26)
+#define PIXEL_BIG_ICON_Y 166

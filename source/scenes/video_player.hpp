@@ -8,6 +8,8 @@ void VideoPlayer_resume(std::string arg);
 
 #define VIDEO_PLAYING_BAR_HEIGHT 20
 bool video_is_playing(void);
+// returns whether the owl of the idle screen has to be drawn again
+bool video_update_owl();
 
 // used by old3ds_guard.cpp
 void video_guard_save_position();

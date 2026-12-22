@@ -153,3 +153,5 @@
 <LITE_MODE>Modo ligero</LITE_MODE>
 <INFO_LITE_MODE>Oculta miniaturas y comentarios\npara dejar más memoria\nal vídeo. Se aplica a lo\nque se cargue desde ahora.</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>Comentarios desactivados (modo ligero)</LITE_NO_COMMENTS>
+<FAVORITES>Favoritos</FAVORITES>
+<NO_FAVORITES>Toca la estrella de un vídeo para guardarlo</NO_FAVORITES>

@@ -37,6 +37,7 @@ VerticalListView *video_list_view = NULL;
 using namespace WatchHistory;
 
 static void update_watch_history(const std::vector<HistoryVideo> &new_watch_history);
+static std::vector<HistoryVideo> get_displayed_history();
 
 void History_init(void) {
 	logger.info("history/init", "Initializing...");
@@ -67,7 +68,36 @@ void History_resume(std::string arg) {
 	thread_suspend = false;
 	var_need_refresh = true;
 
-	update_watch_history(get_valid_watch_history());
+	update_watch_history(get_displayed_history());
+}
+
+// 0 : recent, 1 : most watched, 2 : favorites
+static std::vector<HistoryVideo> get_displayed_history() {
+	std::vector<HistoryVideo> res;
+	for (auto &video : get_valid_watch_history()) {
+		if (cur_sort_type == 2 ? video.favorite : video.my_view_count > 0) {
+			res.push_back(video);
+		}
+	}
+	std::sort(res.begin(), res.end(), [](const HistoryVideo &i, const HistoryVideo &j) {
+		if (cur_sort_type == 1 && i.my_view_count != j.my_view_count) {
+			return i.my_view_count > j.my_view_count;
+		}
+		return i.last_watch_time > j.last_watch_time;
+	});
+	return res;
+}
+// "1:02:33" -> 3753
+static int parse_length(const std::string &str) {
+	int res = 0, part = 0;
+	for (char c : str) {
+		if (c == ':') {
+			res = (res + part) * 60, part = 0;
+		} else if (c >= '0' && c <= '9') {
+			part = part * 10 + (c - '0');
+		}
+	}
+	return res + part;
 }
 
 static void update_watch_history(const std::vector<HistoryVideo> &new_watch_history) {
@@ -137,9 +167,16 @@ static void update_watch_history(const std::vector<HistoryVideo> &new_watch_hist
 			    var_need_refresh = true;
 		    });
 
+		int length = parse_length(i.length_text);
+		cur_view->set_progress(length ? (float)i.position / length : 0);
 		video_list_view->views.push_back(cur_view);
 	}
-	constexpr int selector_width = 180;
+	if (!watch_history.size()) {
+		video_list_view->views.push_back((new CustomView(0, 0, 320, 150))->set_draw([](const CustomView &view) {
+			Pixel_empty_list(cur_sort_type == 2 ? LOCALIZED(NO_FAVORITES) : LOCALIZED(NO_VIDEOS), view.y0 + 40);
+		}));
+	}
+	constexpr int selector_width = 212;
 	main_view = (new ScrollView(0, 0, 320, 240))
 		->set_views({
 			(new HorizontalListView(0, 0, MIDDLE_FONT_INTERVAL))
@@ -147,12 +184,13 @@ static void update_watch_history(const std::vector<HistoryVideo> &new_watch_hist
 					(new TextView(0, 0, 320 - selector_width, MIDDLE_FONT_INTERVAL))
 						->set_text((std::function<std::string()>) [] () {
 		return LOCALIZED(WATCH_HISTORY); })
-						->set_font_size(0.55, MIDDLE_FONT_INTERVAL),
+						->set_font_size(0.45, MIDDLE_FONT_INTERVAL),
 					(new SelectorView(0, 0, selector_width, MIDDLE_FONT_INTERVAL, false))
 						->set_texts({
 							(std::function<std::string ()>) [] () { return LOCALIZED(BY_LAST_WATCH_TIME); },
 							(std::function<std::string ()>) [] () {
-		return LOCALIZED(BY_MY_VIEW_COUNT); }
+		return LOCALIZED(BY_MY_VIEW_COUNT); },
+							(std::function<std::string ()>) [] () { return LOCALIZED(FAVORITES); }
 						}, cur_sort_type)
 						->set_on_change([](const SelectorView &view) {
 		sort_request = cur_sort_type = view.selected_button; })
@@ -215,32 +253,13 @@ void History_draw(void) {
 				clicked_url = "";
 			}
 			if (sort_request != -1) {
-				auto tmp_watch_history = watch_history;
-				std::sort(tmp_watch_history.begin(), tmp_watch_history.end(),
-				          [](const HistoryVideo &i, const HistoryVideo &j) {
-					          if (sort_request == 0) {
-						          return i.last_watch_time > j.last_watch_time;
-					          }
-					          if (sort_request == 1) {
-						          return i.my_view_count > j.my_view_count;
-					          }
-					          // should not reach here
-					          return false;
-				          });
-				update_watch_history(tmp_watch_history);
+				update_watch_history(get_displayed_history());
 
 				sort_request = -1;
 			}
 			if (erase_request != "") {
-				// erase
-				std::vector<HistoryVideo> tmp_watch_history;
-				for (auto video : watch_history) {
-					if (video.id != erase_request) {
-						tmp_watch_history.push_back(video);
-					}
-				}
-				update_watch_history(tmp_watch_history);
 				history_erase_by_id(erase_request);
+				update_watch_history(get_displayed_history());
 				misc_tasks_request(TASK_SAVE_HISTORY);
 
 				erase_request = "";

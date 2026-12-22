@@ -92,7 +92,8 @@ std::string vid_video_format = "n/a";
 std::string vid_audio_format = "n/a";
 Image_data vid_image[2];
 int icon_thumbnail_handle = -1;
-C2D_Image vid_banner[2];
+PixelScene idle_scene;
+int owl_frame = 0;
 C2D_Image vid_control[2];
 C2D_Image play_button_texture[2];
 Thread vid_decode_thread, vid_convert_thread;
@@ -608,7 +609,10 @@ debug_info_view =
 	    Draw_c2d_image_set_filter(&vid_image[i], var_video_linear_filter);
     }
 
-    result = Draw_load_texture("romfs:/gfx/draw/video_player/banner.t3x", 61, vid_banner, 0, 2);
+    result = Draw_load_texture("romfs:/gfx/draw/video_player/banner.t3x", 61, idle_scene.images, 0, 6);
+    if (result.code == 0) {
+	    C3D_TexSetFilter(idle_scene.images[0].tex, GPU_NEAREST, GPU_NEAREST);
+    }
     if (result.code != 0) {
 	    logger.error(DEF_SAPP0_INIT_STR, "Draw_load_texture()..." + result.string + result.error_description,
 	                 result.code);
@@ -1116,7 +1120,7 @@ debug_info_view =
 				    main_tab_views.insert(main_tab_views.end(), add_views.begin(), add_views.end());
 			    }
 			    {
-				    TextView *play_button = (new TextView(0, 0, 160 - SMALL_MARGIN, 20));
+				    TextView *play_button = (new TextView(0, 0, 134, 20));
 				    play_button
 				        ->set_text((std::function<std::string()>)[]() {
 					        return cur_video_info.id == playing_video_info.id ? LOCALIZED(PLAYING) : LOCALIZED(PLAY);
@@ -1142,7 +1146,25 @@ debug_info_view =
 					    play_button->set_get_background_color([](const View &) { return LIGHT1_BACK_COLOR; });
 					    logger.info("video_player", "Video is not playable: " + tmp_video_info.playability_reason);
 				    }
-				    TextView *reload_button = (new TextView(0, 0, 160 - SMALL_MARGIN, 20));
+				    HistoryVideo favorite_video;
+				    favorite_video.id = tmp_video_info.id;
+				    favorite_video.title = tmp_video_info.title;
+				    favorite_video.author_name = tmp_video_info.author.name;
+				    favorite_video.length_text = Util_convert_seconds_to_time((double)tmp_video_info.duration_ms / 1000);
+				    TextView *favorite_button = (new TextView(0, 0, 36, 20));
+				    favorite_button
+				        ->set_get_icon([favorite_video]() {
+					        return history_is_favorite(favorite_video.id) ? PixelIcon::STAR : PixelIcon::STAR_EMPTY;
+				        })
+				        ->set_x_alignment(TextView::XAlign::CENTER)
+				        ->set_get_text_color([]() { return LIGHT3_BACK_COLOR; })
+				        ->set_get_background_color(View::STANDARD_BACKGROUND)
+				        ->set_on_view_released([favorite_video](View &) {
+					        history_toggle_favorite(favorite_video);
+					        misc_tasks_request(TASK_SAVE_HISTORY);
+					        var_need_refresh = true;
+				        });
+				    TextView *reload_button = (new TextView(0, 0, 134, 20));
 				    reload_button->set_text((std::function<std::string()>)[]() { return LOCALIZED(RELOAD); })
 				        ->set_x_alignment(TextView::XAlign::CENTER)
 				        ->set_get_background_color(View::STANDARD_BACKGROUND)
@@ -1155,7 +1177,9 @@ debug_info_view =
 
 				    main_tab_views.push_back(
 				        (new HorizontalListView(0, 0, 20))
-				            ->set_views({(new EmptyView(0, 0, SMALL_MARGIN, 20)), play_button, reload_button}));
+				            ->set_views({(new EmptyView(0, 0, SMALL_MARGIN, 20)), play_button,
+				                         (new EmptyView(0, 0, SMALL_MARGIN, 20)), reload_button,
+				                         (new EmptyView(0, 0, SMALL_MARGIN, 20)), favorite_button}));
 				    main_tab_views.push_back(
 				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; }));
 			    }
@@ -2059,6 +2083,15 @@ debug_info_view =
 		    Pixel_now_playing(title, author, vid_duration > 0 ? vid_current_pos / vid_duration : 0);
 	    }
     }
+    bool video_update_owl() {
+	    if (!vid_already_init || (vid_play_request && !audio_only_mode)) {
+		    return false; // the owl is hidden behind the video
+	    }
+	    int new_frame = Pixel_owl_frame(vid_play_request && !vid_pausing);
+	    bool changed = new_frame != owl_frame;
+	    owl_frame = new_frame;
+	    return changed;
+    }
     static void video_draw_video_frame_eye(int eye) {
 	    int texture_index = !texture_index_head;
 	    if (vid_play_request && network_decoder.ready && !audio_only_mode) {
@@ -2080,8 +2113,9 @@ debug_info_view =
 		    caption_overlay_view->cur_timestamp = vid_current_pos;
 		    caption_overlay_view->draw();
 	    } else {
-		    Draw_texture(vid_banner[g_theme.dark_icons ? 1 : 0], 0, 15, 400, 225);
-		    if (vid_play_request && audio_only_mode) {
+		    bool music = vid_play_request && audio_only_mode;
+		    Pixel_scene(idle_scene, music, owl_frame);
+		    if (music) {
 			    draw_now_playing();
 		    }
 	    }

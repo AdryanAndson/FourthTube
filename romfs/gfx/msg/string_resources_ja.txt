@@ -153,3 +153,5 @@
 <LITE_MODE>軽量モード</LITE_MODE>
 <INFO_LITE_MODE>サムネイルとコメントを非表示にして\n動画用のメモリを増やします。\nこれから読み込む内容に\n適用されます。</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>コメントはオフです（軽量モード）</LITE_NO_COMMENTS>
+<FAVORITES>お気に入り</FAVORITES>
+<NO_FAVORITES>動画の星をタップすると保存されます</NO_FAVORITES>

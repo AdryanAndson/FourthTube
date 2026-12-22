@@ -153,3 +153,5 @@
 <LITE_MODE>Lite mode</LITE_MODE>
 <INFO_LITE_MODE>Hides thumbnails and comments\nto leave more memory\nfor the video. Applies to\nwhat is loaded from now on.</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>Comments are off (lite mode)</LITE_NO_COMMENTS>
+<FAVORITES>Favorites</FAVORITES>
+<NO_FAVORITES>Tap the star of a video to keep it here</NO_FAVORITES>

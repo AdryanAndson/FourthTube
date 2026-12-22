@@ -153,3 +153,5 @@
 <LITE_MODE>Modo leve</LITE_MODE>
 <INFO_LITE_MODE>Oculta miniaturas e comentários\npara sobrar mais memória\npara o vídeo. Vale para o\nque for carregado a partir de agora.</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>Comentários desligados (modo leve)</LITE_NO_COMMENTS>
+<FAVORITES>Favoritos</FAVORITES>
+<NO_FAVORITES>Toque na estrela de um vídeo para guardar aqui</NO_FAVORITES>

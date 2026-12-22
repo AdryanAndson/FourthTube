@@ -157,3 +157,5 @@
 <LITE_MODE>Leichter Modus</LITE_MODE>
 <INFO_LITE_MODE>Blendet Vorschaubilder und\nKommentare aus, damit mehr\nSpeicher für das Video bleibt.\nGilt für neu geladene Inhalte.</INFO_LITE_MODE>
 <LITE_NO_COMMENTS>Kommentare aus (leichter Modus)</LITE_NO_COMMENTS>
+<FAVORITES>Favoriten</FAVORITES>
+<NO_FAVORITES>Tippe auf den Stern eines Videos</NO_FAVORITES>

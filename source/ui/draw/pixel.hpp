@@ -23,6 +23,8 @@ void Pixel_box(u32 color, int x, int y, int width, int height, int step = 2);
 void Pixel_button(u32 color, int x, int y, int width, int height, int step = 2);
 // `scale` : 1 -> 12x12, 2 -> 24x24
 void Pixel_icon(PixelIcon icon, u32 color, int x, int y, int scale = 1);
+// 24x24 two-tone icons of the menu
+void Pixel_big_icon(PixelBigIcon icon, u32 color, int x, int y);
 // cover the corners of an image so that they look stepped too
 void Pixel_corners(u32 color, int x, int y, int width, int height, int step = 2);
 
@@ -34,6 +36,16 @@ float Pixel_font_width(u32 c, float size);
 float Pixel_font_draw(u32 c, float size, float x, float y, u32 color);
 
 void Pixel_status_bar();
+enum class PixelOwl { NORMAL, BLINK, MUSIC, MUSIC_BLINK };
+struct PixelScene { // day, night, then the frames in the order of PixelOwl
+	C2D_Image images[6];
+};
+bool Pixel_is_daytime();
+// idle picture of the top screen, `music` : the owl listens and sits on the "now playing" card
+void Pixel_scene(const PixelScene &scene, bool music, int frame);
+// changes when the owl has to be drawn again
+int Pixel_owl_frame(bool music);
+void Pixel_empty_list(const std::string &message, int y);
 void Pixel_now_playing(const std::string &title, const std::string &author, float progress);
 
 struct PixelPlayerBar {

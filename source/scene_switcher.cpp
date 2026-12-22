@@ -454,6 +454,9 @@ void Menu_worker_thread(void *arg) {
 	while (menu_thread_run) {
 		usleep(49000);
 		count++;
+		if (video_update_owl()) {
+			var_need_refresh = true;
+		}
 
 		if (count >= 20) {
 			int prev_state[] = {var_minutes, var_wifi_signal, var_battery_level_raw, var_battery_charge};
