@@ -13,7 +13,7 @@ bool thread_suspend = false;
 bool already_init = false;
 bool exiting = false;
 
-const std::vector<std::string> app_description_lines = {"A work-in-progress homebrew YouTube client", "for the 3DS"};
+const std::vector<std::string> app_description_lines = {"A work-in-progress homebrew YouTube client", "for the Old 3DS, based on FourthTube"};
 const std::vector<std::string> story_lines = {
     "ThirdTube stopped working",
     "then we, as the former ThirdTube",
@@ -82,7 +82,7 @@ void About_init(void) {
 	                        ->set_font_size(MIDDLE_FONT_SIZE, MIDDLE_FONT_INTERVAL),
 	                    (new RuleView(0, 0, 320, SMALL_MARGIN * 2)),
 	                    (new TextView(0, 0, 320, MIDDLE_FONT_INTERVAL))
-	                        ->set_text("FourthTube Old")
+	                        ->set_text("TeleRetro")
 	                        ->set_x_alignment(TextView::XAlign::CENTER)
 	                        ->set_font_size(MIDDLE_FONT_SIZE, MIDDLE_FONT_INTERVAL),
 	                    (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL))

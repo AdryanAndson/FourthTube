@@ -2295,12 +2295,24 @@ debug_info_view =
 					    }
 					    vid_pausing = true;
 					    bool break_flag = false;
-					    if (!eof_reached) { // the first time it reaches EOF
+					    if (!eof_reached && !playing_video_info.is_livestream && video_retry_left > 0 &&
+					        vid_duration - vid_current_pos > 20) {
+						    // not the real end : the server stopped sending the stream, so get new urls and go on
+						    video_retry_left--;
+						    logger.error("dec", "stream cut at " + std::to_string((int)vid_current_pos) + " s, reloading");
+						    small_resource_lock.lock();
+						    youtube_report_stream_failure(cur_playing_url);
+						    seek_at_init_request = vid_current_pos;
+						    send_change_video_request_wo_lock(cur_playing_url, true, false, true);
+						    small_resource_lock.unlock();
+						    break_flag = true;
+					    } else if (!eof_reached) { // the first time it reaches EOF
 						    small_resource_lock.lock();
 						    if (var_loop_mode == false) {
 							    if ((var_autoplay_level == 2 && playing_video_info.has_next_video()) ||
 							        (var_autoplay_level == 1 && playing_video_info.has_next_video_in_playlist())) {
 
+								    video_retry_left = MAX_RETRY_CNT;
 								    send_change_video_request_wo_lock(playing_video_info.get_next_video().url, true,
 								                                      false, false);
 								    break_flag = true;

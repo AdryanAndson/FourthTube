@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <random>
 #include "../oauth/oauth.hpp"
+#include "../system/old3ds_guard.hpp"
 #include "../system/file.hpp"
 #include "rapidjson/prettywriter.h"
 #include "rapidjson/stringbuffer.h"
@@ -589,18 +590,20 @@ static std::string extractVisitorData() {
 // The indexes match var_player_response.
 struct PlayerClient {
 	const char *name;
+	const char *id;      // X-YouTube-Client-Name
+	const char *version; // X-YouTube-Client-Version, the same as in `context`
 	const char *context;
 	const char *user_agent;
 };
 static const PlayerClient player_clients[] = {
-    {"iOS Producer",
+    {"iOS Producer", "92", "0.147.945",
      R"("clientName": "IOS_PRODUCER","clientVersion": "0.147.945","deviceMake": "Apple","deviceModel": "iPhone16,2","osName": "iPhone","osVersion": "18.3.2.22D82")",
      "com.google.ios.youtubeproducer/0.147.945 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)"},
-    {"Android VR",
+    {"Android VR", "28", "1.65.10",
      R"("clientName": "ANDROID_VR","clientVersion": "1.65.10","deviceMake": "Oculus","deviceModel": "Quest 3","androidSdkVersion": 32,"osName": "Android","osVersion": "12L")",
      "com.google.android.apps.youtube.vr.oculus/1.65.10 (Linux; U; Android 12L; eureka-user "
      "Build/SQ3A.220605.009.A1) gzip"},
-    {"visionOS",
+    {"visionOS", "101", "1.02",
      R"("clientName": "VISIONOS","clientVersion": "1.02","deviceMake": "Apple","deviceModel": "RealityDevice17,1","osName": "visionOS","osVersion": "26.5.23O471")",
      "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
      "Safari/605.1.15"},
@@ -624,9 +627,29 @@ static std::string get_player_request(int client, const std::string &video_id, c
 	       (playlist_id.empty() ? "" : "\"playlistId\": \"" + playlist_id + "\", ") +
 	       "\"context\": {\"client\": {\"hl\": \"" + language_code + "\",\"gl\": \"" + country_code + "\"," +
 	       player_clients[client].context + ",\"userAgent\": \"" + player_clients[client].user_agent +
-	       "\",\"visitorData\": \"" + visitor_data +
-	       "\"}}, \"playbackContext\": {\"contentPlaybackContext\": {\"signatureTimestamp\": \"0\"}}, "
+	       "\"" + (visitor_data.empty() ? "" : ",\"visitorData\": \"" + visitor_data + "\"") +
+	       "}}, \"playbackContext\": {\"contentPlaybackContext\": {\"html5Preference\": \"HTML5_PREF_WANTS\"}}, "
 	       "\"contentCheckOk\": true, \"racyCheckOk\": true}";
+}
+
+static std::map<std::string, std::string> get_player_headers(int client, const std::string &visitor_data) {
+	std::map<std::string, std::string> headers = {{"User-Agent", player_clients[client].user_agent},
+	                                              {"X-YouTube-Client-Name", player_clients[client].id},
+	                                              {"X-YouTube-Client-Version", player_clients[client].version},
+	                                              {"Origin", "https://www.youtube.com"}};
+	if (!visitor_data.empty()) {
+		headers["X-Goog-Visitor-Id"] = visitor_data;
+	}
+	return headers;
+}
+static void write_player_diag(const std::string &client, const YouTubeVideoDetail &res) {
+	std::string qualities;
+	for (auto &i : res.video_stream_urls) {
+		qualities += std::to_string(i.first) + "p ";
+	}
+	old3ds_diag_write("video " + res.id + " via " + client + " : " + res.playability_status + " " +
+	                  res.playability_reason + " | " + qualities + (res.audio_stream_url != "" ? "audio " : "") +
+	                  (res.both_stream_url != "" ? "combined" : ""));
 }
 
 // the old 3DS can't decode the 360p combined stream in time, so it needs separate streams
@@ -711,7 +734,7 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 		requests.push_back(http_post_json_request(urls[0], post_content, headers));
 		auto player_headers = headers;
 		if (!use_android_vr) {
-			player_headers["User-Agent"] = player_clients[get_player_client(first_client)].user_agent;
+			player_headers = get_player_headers(get_player_client(first_client), visitor_data);
 		}
 		requests.push_back(http_post_json_request(urls[1], video_content, player_headers));
 
@@ -748,6 +771,7 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 			}
 		}
 
+		write_player_diag(use_android_vr ? "account" : player_clients[get_player_client(first_client)].name, res);
 		// If this client got nothing we can play, ask the others
 		for (int i = use_android_vr ? 0 : 1; i < PLAYER_CLIENT_NUM && !has_usable_streams(res) && !res.is_upcoming;
 		     i++) {
@@ -757,7 +781,7 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 			auto fallback_result =
 			    http_post_json(get_innertube_api_url("player"),
 			                   get_player_request(client, res.id, playlist_id, visitor_data),
-			                   {{"User-Agent", player_clients[client].user_agent}});
+			                   get_player_headers(client, visitor_data));
 			if (!fallback_result.first || fallback_result.second.empty()) {
 				debug_error("[v-fallback] Network request failed");
 				continue;
@@ -775,6 +799,9 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 				    parsed = true;
 			    },
 			    [&](const std::string &error) { debug_error("[v-fallback] " + error); });
+			if (parsed) {
+				write_player_diag(player_clients[client].name, attempt);
+			}
 			if (parsed && (has_usable_streams(attempt) || (attempt.is_playable() && !res.is_playable()))) {
 				res.playability_status = attempt.playability_status;
 				res.playability_reason = attempt.playability_reason;

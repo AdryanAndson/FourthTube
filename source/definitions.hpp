@@ -4,7 +4,7 @@
 #define DEF_MAIN_DIR (std::string) "/3ds/FourthTubeOld/"
 #define DEF_SWKBD_MAX_DIC_WORDS 128
 #define DEF_CHECK_INTERNET_URL (std::string) "https://connectivitycheck.gstatic.com/generate_204"
-#define DEF_CURRENT_APP_VER (std::string) "Old 0.2"
+#define DEF_CURRENT_APP_VER (std::string) "0.3"
 #define DEF_CURRENT_APP_VER_INT 0
 #define GITHUB_URL std::string("https://github.com/AdryanAndson/FourthTube")
 

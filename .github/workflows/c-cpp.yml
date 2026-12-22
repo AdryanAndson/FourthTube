@@ -52,7 +52,7 @@ jobs:
       with:
         name: Build
         path: |
-          FourthTubeOld.3dsx
-          FourthTubeOld.cia
-          FourthTubeOld.elf
+          TeleRetro.3dsx
+          TeleRetro.cia
+          TeleRetro.elf
         if-no-files-found: error

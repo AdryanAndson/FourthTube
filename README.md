@@ -1,4 +1,4 @@
-# FourthTube Old
+# TeleRetro
 
 Unofficial fork of [FourthTube](https://github.com/erievs/FourthTube) tuned for the original 3DS, 3DS XL and 2DS (GPL-3.0).
 Please report problems with this fork here, not to the FourthTube developers.

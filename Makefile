@@ -40,7 +40,7 @@ endef
 #     - icon.png
 #     - <libctru folder>/default_icon.png
 #---------------------------------------------------------------------------------
-TARGET		:=	FourthTubeOld
+TARGET		:=	TeleRetro
 BUILD		:=	build
 SOURCE		:=	source
 DATA		:=	data
@@ -51,10 +51,10 @@ LIBRARY := library
 GFXBUILD	:=	$(ROMFS)/gfx
 TIME := $(shell date +"%Y-%m-%d %H:%M:%S %Z")
 #---------------------------------------------------------------------------------
-APP_VER					:= 2
-APP_TITLE				:= FourthTube Old
-APP_DESCRIPTION				:= YouTube client tuned for the Old 3DS
-APP_AUTHOR				:= The FourthTube Community
+APP_VER					:= 3
+APP_TITLE				:= TeleRetro
+APP_DESCRIPTION				:= Video client for the Old 3DS, from FourthTube
+APP_AUTHOR				:= AdryanAndson + FourthTube Community
 PRODUCT_CODE				:= CTR-TYO
 UNIQUE_ID				:= 0xBF7D3
 
