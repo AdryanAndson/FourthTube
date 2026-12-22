@@ -6,7 +6,7 @@
 #define DEF_CHECK_INTERNET_URL (std::string) "https://connectivitycheck.gstatic.com/generate_204"
 #define DEF_CURRENT_APP_VER (std::string) "Old 0.1"
 #define DEF_CURRENT_APP_VER_INT 0
-#define GITHUB_URL std::string("https://github.com/AdryanAndson/FourthTubeOld")
+#define GITHUB_URL std::string("https://github.com/AdryanAndson/FourthTube")
 
 // video player
 #define DEF_SAPP0_NAME (std::string) "Video\nplayer"
