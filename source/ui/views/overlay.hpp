@@ -38,7 +38,7 @@ struct OverlayView : public FixedSizeView {
 	}
 
 	void draw_() const override {
-		Draw_texture(var_square_image[0], 0x40000000, x0, y0, x1 - x0, y1 - y0);
+		Draw_texture(var_square_image[0], 0x90000000, x0, y0, x1 - x0, y1 - y0);
 		subview->draw(content_x(), content_y());
 	}
 	void update_(Hid_info key) override {

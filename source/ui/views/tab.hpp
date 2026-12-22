@@ -8,20 +8,14 @@ template <typename Derived, typename BaseView> struct TabViewBase : public BaseV
 
 	void draw_tab_bar(float bar_y) const {
 		int tab_num = get_tab_num();
-		Draw_texture(var_square_image[0], LIGHT1_BACK_COLOR, this->x0, bar_y, this->x1 - this->x0, tab_selector_height);
-		Draw_texture(var_square_image[0], LIGHT2_BACK_COLOR, tab_pos_x(selected_tab), bar_y, tab_width(),
-		             tab_selector_height);
-		Draw_texture(var_square_image[0], LIGHT3_BACK_COLOR, tab_pos_x(selected_tab), bar_y, tab_width(),
-		             tab_selector_selected_line_height);
+		Draw_texture(var_square_image[0], LIGHT0_BACK_COLOR, this->x0, bar_y, this->x1 - this->x0, tab_selector_height);
+		int selected_x = tab_pos_x(selected_tab) + 2;
+		Pixel_button(LIGHT3_BACK_COLOR, selected_x, bar_y + 2, (int)tab_pos_x(selected_tab + 1) - 2 - selected_x,
+		             tab_selector_height - 3);
 		for (int i = 0; i < tab_num; i++) {
-			float y = bar_y + (tab_selector_height - Draw_get_height(tab_texts[i], tab_font_size)) / 2;
-			if (i == selected_tab) {
-				y -= 2;
-			} else {
-				y -= 3;
-			}
+			float y = bar_y + (tab_selector_height - Draw_get_height(tab_texts[i], tab_font_size)) / 2 - 2;
 			Draw_x_centered(tab_texts[i], tab_pos_x(i), tab_pos_x(i + 1), y, tab_font_size, tab_font_size,
-			                DEFAULT_TEXT_COLOR);
+			                i == selected_tab ? DEFAULT_BACK_COLOR : LIGHT0_TEXT_COLOR);
 		}
 	}
 
@@ -66,7 +60,6 @@ template <typename Derived, typename BaseView> struct TabViewBase : public BaseV
 
 	std::vector<View *> views;
 	double tab_selector_height = 20;
-	double tab_selector_selected_line_height = 3;
 	double tab_font_size = 0.5;
 	int selected_tab = 0;
 	int tab_holding = -1;

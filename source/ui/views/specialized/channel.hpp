@@ -78,13 +78,13 @@ struct ChannelView : public FixedSizeView {
 			}
 
 			bool is_subscribed = get_is_subscribed();
-			u32 subscribe_button_color = is_subscribed ? LIGHT1_BACK_COLOR : 0xFF4040EE;
+			u32 subscribe_button_color = is_subscribed ? LIGHT1_BACK_COLOR : PIXEL_CORAL;
 			std::string subscribe_button_str = is_subscribed ? LOCALIZED(SUBSCRIBED) : LOCALIZED(SUBSCRIBE);
 			float button_x = x1 - SMALL_MARGIN * 2 - SUBSCRIBE_BUTTON_WIDTH;
 			float button_y = y0 + SMALL_MARGIN + CHANNEL_ICON_SIZE - SUBSCRIBE_BUTTON_HEIGHT - SMALL_MARGIN;
-			Draw_texture(var_square_image[0], subscribe_button_color, button_x, button_y, SUBSCRIBE_BUTTON_WIDTH,
-			             SUBSCRIBE_BUTTON_HEIGHT);
-			Draw_x_centered(subscribe_button_str, button_x, x1 - SMALL_MARGIN * 2, button_y + 4, 0.5, 0.5, 0xFF000000);
+			Pixel_button(subscribe_button_color, button_x, button_y, SUBSCRIBE_BUTTON_WIDTH, SUBSCRIBE_BUTTON_HEIGHT);
+			Draw_x_centered(subscribe_button_str, button_x, x1 - SMALL_MARGIN * 2, button_y + 4, 0.5, 0.5,
+			                is_subscribed ? DEFAULT_TEXT_COLOR : PIXEL_INK);
 		}
 	}
 	void update_(Hid_info key) override {

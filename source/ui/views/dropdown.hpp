@@ -116,19 +116,22 @@ struct DropdownView : public FixedWidthView {
 			if (has_info) {
 				double title_width = Draw_get_width(title, 0.5);
 				double info_x = x0 + SMALL_MARGIN + title_width + 5;
-				Draw("ⓘ", info_x, y0, 0.45, 0.5, 0xFFFF9030);
+				Draw("ⓘ", info_x, y0, 0.45, 0.5, COLOR_LINK);
 			}
 		}
 
 		// Header box
 		u32 header_bg = holding_header ? LIGHT1_BACK_COLOR : LIGHT0_BACK_COLOR;
-		Draw_texture(var_square_image[0], header_bg, box_x0(), header_y0(), box_width(), HEADER_HEIGHT);
-		draw_box_border(box_x0(), header_y0(), box_width(), HEADER_HEIGHT, LIGHT2_BACK_COLOR);
+		Pixel_button(header_bg, box_x0(), header_y0(), box_width(), HEADER_HEIGHT);
 
 		if (selected_index >= 0 && selected_index < (int)item_texts.size()) {
 			Draw(item_texts[selected_index], box_x0() + 6, header_y0() + 3, 0.5, 0.5, DEFAULT_TEXT_COLOR);
 		}
-		Draw(is_open ? "^" : "v", box_x1() - 14, header_y0() + 3, 0.5, 0.5, DEFAULT_TEXT_COLOR);
+		for (int i = 0; i < 4; i++) { // arrow made of 2px steps
+			int row = is_open ? 3 - i : i;
+			Draw_texture(var_square_image[0], LIGHT3_BACK_COLOR, (int)box_x1() - 22 + i * 2, (int)header_y0() + 7 + row * 2,
+			             14 - i * 4, 2);
+		}
 
 		// Expanded item list
 		if (is_open && !item_texts.empty()) {
@@ -138,7 +141,7 @@ struct DropdownView : public FixedWidthView {
 			for (int i = 0; i < (int)item_texts.size(); i++) {
 				double row_y = list_y0() + i * ITEM_HEIGHT;
 				if (i == selected_index) {
-					Draw_texture(var_square_image[0], g_theme.accent_positive, box_x0() + 1, row_y, box_width() - 2,
+					Draw_texture(var_square_image[0], LIGHT1_BACK_COLOR, box_x0() + 1, row_y, box_width() - 2,
 					             ITEM_HEIGHT);
 				} else if (i == holding_item) {
 					Draw_texture(var_square_image[0], LIGHT0_BACK_COLOR, box_x0() + 1, row_y, box_width() - 2,

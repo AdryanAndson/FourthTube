@@ -56,7 +56,40 @@ struct TextView : public FixedSizeView {
 		return this;
 	}
 
+	int icon = -1;
+	TextView *set_icon(PixelIcon icon) { // drawn at the left edge, use set_text_offset() to leave room for it
+		this->icon = (int)icon;
+		return this;
+	}
+	bool is_boxed = false; // draw the background with stepped corners even if it doesn't look like a button
+	TextView *set_is_boxed(bool is_boxed) {
+		this->is_boxed = is_boxed;
+		return this;
+	}
+	void draw_background() const override {
+		bool is_button = x_align == XAlign::CENTER && width < 320;
+		if (!is_boxed && !is_button) {
+			View::draw_background();
+			return;
+		}
+		u32 color = get_background_color ? get_background_color(*this) : background_color;
+		if (!(color >> 24)) {
+			return;
+		}
+		if (is_button && color == DEFAULT_BACK_COLOR && on_view_released) {
+			color = LIGHT0_BACK_COLOR; // otherwise there would be no visible button
+		}
+		if (is_button && on_view_released) {
+			Pixel_button(color, x0, y0, width, height);
+		} else {
+			Pixel_box(color, x0, y0, width, height);
+		}
+	}
+
 	void draw_() const override {
+		if (icon != -1) {
+			Pixel_icon((PixelIcon)icon, get_text_color(), x0 + 4, (int)((y0 + y1 - PIXEL_ICON_SIZE) / 2));
+		}
 		int y_start = y_align == YAlign::CENTER ? (int)((y0 + y1 - interval * text.size()) / 2) : y0;
 		for (size_t i = 0; i < text.size(); i++) {
 			float cur_y = y_start + i * interval + text_y_offset;

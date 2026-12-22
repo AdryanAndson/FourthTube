@@ -3,6 +3,7 @@
 #include <functional>
 #include "3ds.h"
 #include "ui/draw/draw.hpp"
+#include "ui/draw/pixel.hpp"
 #include "data_io/string_resource.hpp"
 #include "colors.hpp"
 

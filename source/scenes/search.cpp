@@ -125,7 +125,9 @@ void Search_init(void) {
 
 	search_box_view = (new TextView(0, SEARCH_BOX_MARGIN, 320 - SEARCH_BOX_MARGIN * 3 - URL_BUTTON_WIDTH,
 	                                RESULT_Y_LOW - SEARCH_BOX_MARGIN * 2 - 1));
-	search_box_view->set_text_offset(0, -1);
+	search_box_view->set_is_boxed(true);
+	search_box_view->set_icon(PixelIcon::SEARCH);
+	search_box_view->set_text_offset(18, -1);
 	search_box_view->set_text((std::function<std::string()>)[]() { return LOCALIZED(SEARCH_HINT); });
 	search_box_view->set_get_background_color([](const View &) { return LIGHT0_BACK_COLOR; });
 	search_box_view->set_get_text_color([]() { return LIGHT1_TEXT_COLOR; });
@@ -139,7 +141,8 @@ void Search_init(void) {
 	url_button_view->set_text_offset(0, -1);
 	url_button_view->set_x_alignment(TextView::XAlign::CENTER);
 	url_button_view->set_text((std::function<std::string()>)[]() { return LOCALIZED(URL); });
-	url_button_view->set_get_background_color([](const View &) { return LIGHT1_BACK_COLOR; });
+	url_button_view->set_get_background_color([](const View &) { return PIXEL_AMBER; });
+	url_button_view->set_get_text_color([]() { return (u32)PIXEL_INK; });
 	url_button_view->set_on_view_released([](View &) {
 		if (Search_show_url_input_keyboard()) {
 			global_intent.next_scene = SceneType::SEARCH;
@@ -158,7 +161,7 @@ void Search_init(void) {
 	                                          new EmptyView(0, 0, SEARCH_BOX_MARGIN, RESULT_Y_LOW - 1)})
 	                             ->set_get_background_color([](const View &) { return DEFAULT_BACK_COLOR; }),
 	                         (new RuleView(0, 0, 320, 1))
-	                             ->set_get_color([]() { return 0xFF000000; }) // always black
+	                             ->set_get_color([]() { return LIGHT0_BACK_COLOR; })
 	                             ->set_margin(0)});
 
 	result_view =
@@ -246,7 +249,7 @@ static View *result_item_to_view(const YouTubeSuccinctItem &item) {
 		res_view = cur_view;
 	} else {
 		SuccinctVideoView *cur_view = new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT);
-		cur_view->set_title_lines(truncate_str(item.get_name(), 320 - (VIDEO_LIST_THUMBNAIL_WIDTH + 3), 2, 0.5, 0.5));
+		cur_view->set_title_lines(truncate_str(item.get_name(), VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5));
 		if (item.type == YouTubeSuccinctItem::VIDEO) {
 			cur_view->set_auxiliary_lines({item.video.views_str, item.video.publish_date});
 			cur_view->set_bottom_right_overlay(item.video.duration_text);

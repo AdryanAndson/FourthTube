@@ -38,15 +38,34 @@ struct SuccinctChannelView : public FixedSizeView {
 		return this;
 	}
 
+	// a card instead of a full-width row
+	void draw_background() const override {
+		if (!get_background_color) {
+			return;
+		}
+		if (touch_darkness > 0 && touch_darkness < 1) {
+			var_need_refresh = true;
+		}
+		Pixel_box(card_color(), x0 + 2, y0, x1 - x0 - 7, y1 - y0);
+	}
+	u32 card_color() const { return theme_lerp_color(g_theme.surface_0, g_theme.surface_1, touch_darkness); }
+
 	void draw_() const override {
-		Draw_texture(var_square_image[0], DEFAULT_BACK_COLOR, 0, y0, CHANNEL_ICON_WIDTH, y1 - y0);
-		thumbnail_draw(thumbnail_handle, x0 + (CHANNEL_ICON_WIDTH - CHANNEL_ICON_HEIGHT) / 2, y0, CHANNEL_ICON_HEIGHT,
-		               CHANNEL_ICON_HEIGHT);
-		float y = y0;
+		int icon_x = x0 + (CHANNEL_ICON_WIDTH - CHANNEL_ICON_HEIGHT) / 2;
+		int icon_size = std::min<int>(CHANNEL_ICON_HEIGHT, y1 - y0) - 6;
+		if (icon_size > 0) {
+			if (!thumbnail_draw(thumbnail_handle, icon_x, y0 + 3, icon_size, icon_size)) {
+				Draw_texture(var_square_image[0], LIGHT1_BACK_COLOR, icon_x, (int)y0 + 3, icon_size, icon_size);
+				Pixel_icon(PixelIcon::OWL, LIGHT2_BACK_COLOR, icon_x + (icon_size - 24) / 2, y0 + 3 + (icon_size - 24) / 2,
+				           2);
+			}
+			Pixel_corners(get_background_color ? card_color() : DEFAULT_BACK_COLOR, icon_x, y0 + 3, icon_size, icon_size, 3);
+		}
+		float y = y0 + 2;
 		Draw(name, x0 + CHANNEL_ICON_WIDTH + 3, y, NAME_FONT_SIZE, NAME_FONT_SIZE, DEFAULT_TEXT_COLOR);
 		y += NAME_FONT_HEIGHT;
-		for (auto line : auxiliary_lines) {
-			Draw(line, x0 + CHANNEL_ICON_WIDTH + 3, y, 0.5, 0.5, DEFAULT_TEXT_COLOR);
+		for (auto &line : auxiliary_lines) {
+			Draw(line, x0 + CHANNEL_ICON_WIDTH + 3, y, 0.45, 0.45, LIGHT1_TEXT_COLOR);
 			y += DEFAULT_FONT_INTERVAL;
 		}
 	}

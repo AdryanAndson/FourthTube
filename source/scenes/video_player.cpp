@@ -1032,7 +1032,7 @@ debug_info_view =
 				            x += 16 + SMALL_MARGIN;
 				            Draw(cur_video_info.dislike_count_str, x, y, 0.5, 0.5, LIGHT0_TEXT_COLOR);
 			            }),
-			        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return DEF_DRAW_GRAY; }),
+			        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; }),
 			        (new HorizontalListView(0, 0, ICON_SIZE)) // author
 			            ->set_views(
 			                {(new EmptyView(0, 0, SMALL_MARGIN, ICON_SIZE)), new_main_icon_view,
@@ -1073,14 +1073,15 @@ debug_info_view =
 			                     : (View *)(new CustomView(0, 0, SUBSCRIBE_BUTTON_WIDTH, ICON_SIZE))
 			                           ->set_draw([author_id](const CustomView &view) {
 				                           bool is_subscribed = subscription_is_subscribed(author_id);
-				                           u32 button_color = is_subscribed ? LIGHT1_BACK_COLOR : 0xFF4040EE;
+				                           u32 button_color = is_subscribed ? LIGHT1_BACK_COLOR : PIXEL_CORAL;
 				                           std::string button_text =
 				                               is_subscribed ? LOCALIZED(SUBSCRIBED) : LOCALIZED(SUBSCRIBE);
 				                           float button_y = view.y0 + (ICON_SIZE - SUBSCRIBE_BUTTON_HEIGHT) / 2;
-				                           Draw_texture(var_square_image[0], button_color, view.x0, button_y,
-				                                        SUBSCRIBE_BUTTON_WIDTH, SUBSCRIBE_BUTTON_HEIGHT);
-				                           Draw_x_centered(button_text, view.x0, view.x0 + SUBSCRIBE_BUTTON_WIDTH,
-				                                           button_y + 4, 0.5, 0.5, 0xFF000000);
+				                           Pixel_button(button_color, view.x0, button_y, SUBSCRIBE_BUTTON_WIDTH - 6,
+				                                        SUBSCRIBE_BUTTON_HEIGHT);
+				                           Draw_x_centered(button_text, view.x0, view.x0 + SUBSCRIBE_BUTTON_WIDTH - 6,
+				                                           button_y + 4, 0.5, 0.5,
+				                                           is_subscribed ? DEFAULT_TEXT_COLOR : PIXEL_INK);
 			                           })
 			                           ->set_update([author_id](CustomView &view, Hid_info key) {
 				                           float button_y = view.y0 + (ICON_SIZE - SUBSCRIBE_BUTTON_HEIGHT) / 2;
@@ -1106,11 +1107,11 @@ debug_info_view =
 					                           var_need_refresh = true;
 				                           }
 			                           })}),
-			        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return DEF_DRAW_GRAY; })};
+			        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; })};
 			    if (tmp_video_info.is_upcoming) {
 				    std::vector<View *> add_views = {
 				        (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL))->set_text(tmp_video_info.playability_reason),
-				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return DEF_DRAW_GRAY; })};
+				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; })};
 				    main_tab_views.insert(main_tab_views.end(), add_views.begin(), add_views.end());
 			    }
 			    {
@@ -1122,6 +1123,9 @@ debug_info_view =
 				        ->set_x_alignment(TextView::XAlign::CENTER);
 				    if (tmp_video_info.is_playable()) {
 					    play_button
+					        ->set_get_text_color([]() {
+						        return cur_video_info.id == playing_video_info.id ? DEFAULT_TEXT_COLOR : (u32)PIXEL_INK;
+					        })
 					        ->set_on_view_released([url](View &) {
 						        if (cur_video_info.id != playing_video_info.id) {
 							        send_change_video_request_wo_lock(url, true, false, false);
@@ -1129,9 +1133,9 @@ debug_info_view =
 					        })
 					        ->set_get_background_color([](const View &view) -> u32 {
 						        if (cur_video_info.id == playing_video_info.id) {
-							        return 0xFFFFBBBB;
+							        return LIGHT1_BACK_COLOR;
 						        }
-						        return View::STANDARD_BACKGROUND(view);
+						        return PIXEL_AMBER;
 					        });
 				    } else {
 					    play_button->set_get_background_color([](const View &) { return LIGHT1_BACK_COLOR; });
@@ -1152,7 +1156,7 @@ debug_info_view =
 				        (new HorizontalListView(0, 0, 20))
 				            ->set_views({(new EmptyView(0, 0, SMALL_MARGIN, 20)), play_button, reload_button}));
 				    main_tab_views.push_back(
-				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return DEF_DRAW_GRAY; }));
+				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; }));
 			    }
 			    {
 				    std::vector<std::string> description_lines;
@@ -1186,7 +1190,7 @@ debug_info_view =
 
 				    std::vector<View *> add_views = {
 				        description_view,
-				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return DEF_DRAW_GRAY; })};
+				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; })};
 				    main_tab_views.insert(main_tab_views.end(), add_views.begin(), add_views.end());
 			    }
 		    }
@@ -1918,32 +1922,7 @@ debug_info_view =
     constexpr int TIME_STR_RIGHT_MARGIN = 2;
     constexpr int TIME_STR_LEFT_MARGIN = 3;
     void video_draw_playing_bar() {
-	    // draw
 	    float y_l = 240 - VIDEO_PLAYING_BAR_HEIGHT;
-	    float y_center = 240 - (float)VIDEO_PLAYING_BAR_HEIGHT / 2;
-
-	    Draw_texture(var_square_image[0], DEF_DRAW_DARK_GRAY, 0, y_l, 320, VIDEO_PLAYING_BAR_HEIGHT);
-
-	    if (get_network_waiting_status()) { // loading
-		    C2D_DrawCircleSolid(6, y_center, 0, 2, DEF_DRAW_WHITE);
-		    C2D_DrawCircleSolid(12, y_center, 0, 2, DEF_DRAW_WHITE);
-		    C2D_DrawCircleSolid(18, y_center, 0, 2, DEF_DRAW_WHITE);
-	    } else if (vid_pausing || vid_pausing_seek || !vid_play_request) { // pausing
-		    C2D_DrawTriangle(8, y_l + 3, DEF_DRAW_WHITE, 8, 240 - 4, DEF_DRAW_WHITE,
-		                     8 + (VIDEO_PLAYING_BAR_HEIGHT - 6) * std::sqrt(3) / 2, y_center, DEF_DRAW_WHITE, 0);
-	    } else { // playing
-		    C2D_DrawRectSolid(8, y_l + 3, 0, 4, VIDEO_PLAYING_BAR_HEIGHT - 6, DEF_DRAW_WHITE);
-		    C2D_DrawRectSolid(16, y_l + 3, 0, 4, VIDEO_PLAYING_BAR_HEIGHT - 6, DEF_DRAW_WHITE);
-	    }
-	    // maximize icon
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - MAXIMIZE_ICON_WIDTH + 4, y_l + 3, 8, 3);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - MAXIMIZE_ICON_WIDTH + 4, y_l + 3, 3, 5);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - MAXIMIZE_ICON_WIDTH + 4, 240 - 6, 8, 3);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - MAXIMIZE_ICON_WIDTH + 4, 240 - 8, 3, 5);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - 12, y_l + 3, 8, 3);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - 7, y_l + 3, 3, 5);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - 12, 240 - 6, 8, 3);
-	    Draw_texture(var_square_image[0], DEF_DRAW_WHITE, 320 - 7, 240 - 8, 3, 5);
 
 	    double bar_timestamp = vid_current_pos;
 	    if (bar_grabbed) {
@@ -1961,17 +1940,17 @@ debug_info_view =
 	    bar_x_r = 320 - std::max(time_str0_w, time_str1_w) - TIME_STR_RIGHT_MARGIN - TIME_STR_LEFT_MARGIN -
 	              MAXIMIZE_ICON_WIDTH;
 
-	    float time_str_w = std::max(time_str0_w, time_str1_w);
-	    Draw(time_str0, bar_x_r + TIME_STR_LEFT_MARGIN + (time_str_w - time_str0_w) / 2, y_l - 1, SMALL_FONT_SIZE,
-	         SMALL_FONT_SIZE, DEF_DRAW_WHITE);
-	    Draw(time_str1, bar_x_r + TIME_STR_LEFT_MARGIN + (time_str_w - time_str1_w) / 2, y_center - 2, SMALL_FONT_SIZE,
-	         SMALL_FONT_SIZE, DEF_DRAW_WHITE);
-	    Draw_texture(var_square_image[0], DEF_DRAW_LIGHT_GRAY, bar_x_l, y_center - 2, bar_x_r - bar_x_l, 4);
-	    if (vid_duration != 0) {
-		    Draw_texture(var_square_image[0], 0xFF3333D0, bar_x_l, y_center - 2, (bar_x_r - bar_x_l) * vid_progress, 4);
-		    C2D_DrawCircleSolid(bar_x_l + (bar_x_r - bar_x_l) * vid_progress, y_center, 0, bar_grabbed ? 6 : 4,
-		                        0xFF3333D0);
-	    }
+	    PixelPlayerBar bar;
+	    bar.loading = get_network_waiting_status();
+	    bar.playing = !vid_pausing && !vid_pausing_seek && vid_play_request;
+	    bar.grabbed = bar_grabbed;
+	    bar.progress = vid_duration != 0 ? vid_progress : 0;
+	    bar.time = time_str0;
+	    bar.duration = time_str1;
+	    bar.bar_x_l = bar_x_l;
+	    bar.bar_x_r = bar_x_r;
+	    bar.time_width = std::max(time_str0_w, time_str1_w);
+	    Pixel_player_bar(bar, y_l, VIDEO_PLAYING_BAR_HEIGHT);
     }
     void video_update_playing_bar(Hid_info key) {
 	    float y_l = 240 - VIDEO_PLAYING_BAR_HEIGHT;
@@ -2049,6 +2028,21 @@ debug_info_view =
     u32 video_get_top_screen_background_color() {
 	    return vid_play_request && network_decoder.ready && !audio_only_mode ? DEF_DRAW_BLACK : DEFAULT_BACK_COLOR;
     }
+    // title card for the audio only mode; the text is only measured again when the video changes
+    static void draw_now_playing() {
+	    static std::string cached_id, title, author;
+	    small_resource_lock.lock();
+	    if (cached_id != playing_video_info.id) {
+		    cached_id = playing_video_info.id;
+		    auto title_lines = truncate_str(playing_video_info.title, 318, 1, 0.55, 0.55);
+		    title = title_lines.size() ? title_lines[0] : "";
+		    author = playing_video_info.author.name;
+	    }
+	    small_resource_lock.unlock();
+	    if (title != "") {
+		    Pixel_now_playing(title, author, vid_duration > 0 ? vid_current_pos / vid_duration : 0);
+	    }
+    }
     static void video_draw_video_frame_eye(int eye) {
 	    int texture_index = !texture_index_head;
 	    if (vid_play_request && network_decoder.ready && !audio_only_mode) {
@@ -2071,6 +2065,9 @@ debug_info_view =
 		    caption_overlay_view->draw();
 	    } else {
 		    Draw_texture(vid_banner[g_theme.dark_icons ? 1 : 0], 0, 15, 400, 225);
+		    if (vid_play_request && audio_only_mode) {
+			    draw_now_playing();
+		    }
 	    }
     }
     void video_draw_top_screen() {

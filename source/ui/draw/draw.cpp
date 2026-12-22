@@ -1,5 +1,6 @@
 #include "headers.hpp"
 #include "ui/colors.hpp"
+#include "ui/draw/pixel.hpp"
 
 namespace Draw_ {
 double draw_frametime[20] = {
@@ -8,10 +9,6 @@ double draw_frametime[20] = {
 C2D_Font system_fonts[4];
 C3D_RenderTarget *screen[3];
 C2D_SpriteSheet sheet_texture[128];
-C2D_Image wifi_icon_image[9];
-C2D_Image battery_level_icon_image[21];
-C2D_Image battery_charge_icon_image[1];
-C2D_Image eco_image[2];
 u32 draw_japanese_kanji[3001];
 int japanese_kanji_num;
 u32 draw_simple_chinese[6301];
@@ -539,17 +536,7 @@ void Draw_touch_pos(void) {
 	}
 }
 
-void Draw_top_ui(void) {
-	Draw_texture(var_square_image[0], DEF_DRAW_BLACK, 0.0, 0.0, 400.0, 15.0);
-	Draw_texture(wifi_icon_image[var_wifi_signal], DEF_DRAW_NO_COLOR, 360.0, 0.0, 15.0, 15.0);
-	Draw_texture(battery_level_icon_image[var_battery_level_raw / 5], DEF_DRAW_NO_COLOR, 315.0, 0.0, 30.0, 15.0);
-	Draw_texture(eco_image[var_eco_mode], DEF_DRAW_NO_COLOR, 345.0, 0.0, 15.0, 15.0);
-	if (var_battery_charge) {
-		Draw_texture(battery_charge_icon_image[0], DEF_DRAW_NO_COLOR, 295.0, 0.0, 20.0, 15.0);
-	}
-	Draw(var_status, 0.0, 0.0, 0.45, 0.45, DEF_DRAW_WHITE);
-	Draw(std::to_string(var_battery_level_raw), 322.5, 1.25, 0.4, 0.4, DEF_DRAW_BLACK);
-}
+void Draw_top_ui(void) { Pixel_status_bar(); }
 
 void Draw_bot_ui(void) {
 	Draw_texture(var_square_image[0], DEF_DRAW_BLACK, 0.0, 225.0, 320.0, 15.0);
@@ -661,30 +648,12 @@ Result_with_string Draw_init(bool wide) {
 	C2D_TargetClear(screen[2], C2D_Color32f(0, 0, 0, 0));
 	osTickCounterStart(&draw_frame_time_timer);
 
-	result = Draw_load_texture("romfs:/gfx/draw/wifi_signal.t3x", 0, wifi_icon_image, 0, 9);
-	if (result.code != 0) {
-		return result;
-	}
-
-	result = Draw_load_texture("romfs:/gfx/draw/battery_level.t3x", 1, battery_level_icon_image, 0, 21);
-	if (result.code != 0) {
-		return result;
-	}
-
-	result = Draw_load_texture("romfs:/gfx/draw/battery_charge.t3x", 2, battery_charge_icon_image, 0, 1);
-	if (result.code != 0) {
-		return result;
-	}
-
-	result = Draw_load_texture("romfs:/gfx/draw/eco.t3x", 3, eco_image, 0, 2);
-	if (result.code != 0) {
-		return result;
-	}
-
 	result = Draw_load_texture("romfs:/gfx/draw/square.t3x", 4, var_square_image, 0, 1);
 	if (result.code != 0) {
 		return result;
 	}
+
+	Pixel_init(var_square_image[0]);
 
 	result = Draw_load_kanji_samples();
 

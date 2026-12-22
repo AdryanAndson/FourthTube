@@ -93,10 +93,11 @@ struct BarView : public FixedSizeView {
 		if ((std::string)title != "") {
 			Draw(title, x0 + SMALL_MARGIN, y0, 0.5, 0.5, DEFAULT_TEXT_COLOR);
 		}
-		Draw_texture(var_square_image[0], DEF_DRAW_LIGHT_GRAY, bar_x0(), bar_y() - 1, bar_len(), 3);
-		Draw_texture(var_square_image[0], DEF_DRAW_WEAK_GREEN, bar_x0(), bar_y() - 1,
-		             get_x_from_value(get_value()) - bar_x0(), 3);
-		C2D_DrawCircleSolid(get_x_from_value(get_value()), bar_y(), 0, holding ? 6 : 4, DEF_DRAW_GREEN);
+		int knob_x = get_x_from_value(get_value());
+		int knob = holding ? 5 : 4;
+		Draw_texture(var_square_image[0], LIGHT1_BACK_COLOR, bar_x0(), bar_y() - 2, bar_len(), 4);
+		Draw_texture(var_square_image[0], PIXEL_CORAL, bar_x0(), bar_y() - 2, knob_x - bar_x0(), 4);
+		Pixel_box(DEFAULT_TEXT_COLOR, knob_x - knob, bar_y() - knob, knob * 2, knob * 2);
 	}
 	void update_(Hid_info key) override {
 		if (key.p_touch && key.touch_y >= bar_y() - 5 && key.touch_y <= bar_y() + 5 && key.touch_x >= bar_x0() - 5 &&

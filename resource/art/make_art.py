@@ -1,83 +1,159 @@
 #!/usr/bin/env python3
-"""Draws the original artwork of this fork: icon, HOME menu banner and idle screens.
-Needs cairocffi, and tex3ds (devkitPro) in PATH or in $TEX3DS for the idle screens."""
-import math, os, random, subprocess, tempfile
-import cairocffi as cairo
+"""Draws the original pixel art of this app: logo, HOME menu icon and banner, idle screens and the UI atlas.
+Needs Pillow, and tex3ds (devkitPro) in PATH or in $TEX3DS. Also writes source/ui/draw/pixel_atlas.hpp."""
+import math, os, random, subprocess, sys, tempfile
+from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-NIGHT = dict(top='#120E2A', bottom='#3B2A6B', disc='#FFC861', hill='#1B1638', hill2='#2A2250', body='#FF6B4A',
-             edge='#A8362F', screen='#7FE0C3', glyph='#1B1638', leg='#D8C9E0', star='#FFF4DC')
-DAY = dict(top='#FFE9C2', bottom='#FFB98A', disc='#FF8A5C', hill='#6B4E9B', hill2='#9A78C4', body='#FF6B4A',
-           edge='#A8362F', screen='#7FE0C3', glyph='#1B1638', leg='#3B2A6B', star=None)
+TMP = tempfile.mkdtemp()
+TEX3DS = os.environ.get('TEX3DS', 'tex3ds')
+def rgb(h, a=255): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5)) + (a,)
 
-def rgb(h): return tuple(int(h[i:i + 2], 16) / 255 for i in (1, 3, 5))
-def rrect(c, x, y, w, h, r):
-    c.new_sub_path()
-    for cx, cy, a in ((x + w - r, y + r, -90), (x + w - r, y + h - r, 0), (x + r, y + h - r, 90), (x + r, y + r, 180)):
-        c.arc(cx, cy, r, math.radians(a), math.radians(a + 90))
-    c.close_path()
+# ---- the mascot: a night owl with a play button for an eye (left half, mirrored)
+OWL = """
+..O.........
+..OO........
+..OBO.......
+..OBBOOOOOOO
+..OBBBBBBBBB
+.OBBBBBBBBBB
+.OBBCCCCCBBB
+OBBCCCCCCCBB
+OBCCCDDDCCCB
+OBCCDDDDDCCB
+OBCCDDDDDCCA
+OBCCDDDDDCAA
+OBCCCDDDCCCA
+OBBCCCCCCCBA
+OBBBCCCCCBBB
+OBBBBBBBBBBB
+OEBBBLLLLLLL
+OEEBLLCLLLCL
+OEEBLLLLCLLL
+OEEBLLCLLLCL
+.OEBBLLLLLLL
+.OOBBBBBBBBB
+...OOAAAOOOO
+......O.O...
+""".split()
+PAL = {'O': '#1B1638', 'B': '#FF6B4A', 'E': '#C23F4F', 'C': '#FFF4DC', 'D': '#1B1638', 'A': '#FFC861', 'L': '#FF9A6B',
+       'M': '#7FE0C3', 'W': '#FFFFFF'}
+def owl():
+    im = Image.new('RGBA', (24, 24))
+    grid = [list(r + r[::-1]) for r in OWL]
+    for x, y in ((5, 9), (6, 9), (5, 10)): grid[y][x] = 'W'
+    for y in range(6, 15):       # the right eye: a mint disc with a play sign
+        for x in range(13, 21):
+            if grid[y][x] in 'CD': grid[y][x] = 'M'
+    for i, y in enumerate(range(7, 14)):
+        for x in range(15, 15 + min(i, 6 - i) + 2): grid[y][x] = 'O'
+    for y, row in enumerate(grid):
+        for x, c in enumerate(row):
+            if c != '.': im.putpixel((x, y), rgb(PAL[c]))
+    return im
 
-def tv(c, cx, cy, s, p, detail=True):
-    """a small television set, `s` pixels wide, centered on (cx, cy)"""
-    c.save(); c.translate(cx, cy); c.scale(s / 100, s / 100)
-    c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
-    c.set_source_rgb(*rgb(p['leg'])); c.set_line_width(5)
-    for x in (-26, 22):
-        c.move_to(0, -34); c.line_to(x, -60); c.stroke()
-        c.arc(x, -60, 4.5, 0, 7); c.fill()
-    for x in (-1, 1):
-        c.move_to(x * 28, 34); c.line_to(x * 35, 47); c.stroke()
-    rrect(c, -50, -34, 100, 72, 14); c.set_source_rgb(*rgb(p['edge'])); c.fill()
-    rrect(c, -50, -36, 100, 70, 14); c.set_source_rgb(*rgb(p['body'])); c.fill()
-    rrect(c, -42, -28, 64, 54, 11); c.set_source_rgb(*rgb(p['glyph'])); c.fill()
-    rrect(c, -38, -24, 56, 46, 8); c.set_source_rgb(*rgb(p['screen'])); c.fill_preserve()
-    c.save(); c.clip()
-    if detail:
-        c.set_source_rgba(1, 1, 1, .28)
-        for y in range(-22, 24, 6): c.rectangle(-38, y, 56, 2)
-        c.fill()
-    c.restore()
-    c.move_to(-18, -12); c.line_to(4, -1); c.line_to(-18, 10); c.close_path()
-    c.set_source_rgb(*rgb(p['glyph'])); c.set_line_width(5); c.fill_preserve(); c.stroke()
-    c.set_source_rgb(*rgb('#FFC861')); c.arc(36, -17, 6.5, 0, 7); c.fill()
-    c.set_source_rgb(*rgb(p['edge'])); c.set_line_width(3.5)
-    for y in (4, 12, 20): c.move_to(30, y); c.line_to(42, y)
-    c.stroke(); c.restore()
-
-def scene(c, w, h, p, tv_size, cx=.5):
-    g = cairo.LinearGradient(0, 0, 0, h)
-    g.add_color_stop_rgb(0, *rgb(p['top'])); g.add_color_stop_rgb(1, *rgb(p['bottom']))
-    c.set_source(g); c.rectangle(0, 0, w, h); c.fill()
+NIGHT = dict(sky=['#120E2A', '#1B1638', '#2A2250', '#3B2A6B', '#5A3A86'], moon='#FFC861', crater='#F0A94E',
+             far='#2A2250', near='#120E2A', tree='#1B1638', star='#FFF4DC')
+DAY = dict(sky=['#8FD3E8', '#B5E3E6', '#FFF0CF', '#FFDDAE', '#FFC48F'], moon='#FF8A5C', crater='#FFA47A',
+           far='#8C6BB8', near='#4A3D7C', tree='#6B4E9B', star=None)
+BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]]
+def scene(w, h, p, seed=5):
+    im = Image.new('RGBA', (w, h)); px = im.load(); r = random.Random(seed)
+    n = len(p['sky']) - 1
+    for y in range(h):
+        for x in range(w):
+            t = y / (h * .85) * n; i = min(n, int(t))
+            if i < n and (t - i) * 16 > BAYER[y % 4][x % 4] + .5: i += 1
+            px[x, y] = rgb(p['sky'][i])
     if p['star']:
-        r = random.Random(64); c.set_source_rgb(*rgb(p['star']))
-        for _ in range(int(w * h / 1500)):
-            c.arc(r.random() * w, r.random() * h * .7, r.choice((.6, .8, 1.3)), 0, 7); c.fill()
-    base = h * .8
-    c.set_source_rgb(*rgb(p['disc'])); c.arc(w * cx, base - tv_size * .42, tv_size * .82, 0, 7); c.fill()
-    for col, amp, off, ph in ((p['hill2'], .05, .0, .6), (p['hill'], .035, .09, 2.4)):
-        c.set_source_rgb(*rgb(col)); c.move_to(0, h)
-        for x in range(0, int(w) + 1, 2): c.line_to(x, base + h * off + math.sin(x / w * 7 + ph) * h * amp)
-        c.line_to(w, h); c.close_path(); c.fill()
-    tv(c, w * cx, base - tv_size * .30, tv_size, p)
+        for _ in range(w * h // 170): px[r.randrange(w), r.randrange(int(h * .6))] = rgb(p['star'])
+    ground = int(h * .84); cx = w // 2; R = int(h * .37); cy = ground - 4 - int(h * .27)
+    for y in range(h):
+        for x in range(w):
+            if (x - cx + .5) ** 2 + (y - cy + .5) ** 2 <= R * R: px[x, y] = rgb(p['moon'])
+    for dx, dy, cr in ((-.62, -.25, .15), (.6, -.45, .11), (-.5, .42, .09), (.68, .2, .13)):
+        for y in range(h):
+            for x in range(w):
+                if (x - cx - dx * R) ** 2 + (y - cy - dy * R) ** 2 <= (cr * R) ** 2 + .3: px[x, y] = rgb(p['crater'])
+    def hill(col, base, amp, f, ph):
+        for x in range(w):
+            for y in range(int(base + math.sin(x * f + ph) * amp), h): px[x, y] = rgb(col)
+    hill(p['far'], ground - 3, 2.5, .09, .4)
+    x = 2
+    while x < w:                 # pines
+        if abs(x - cx) > R * .8:
+            size = r.randrange(int(h * .16), int(h * .34)); top = ground - size
+            for i in range(size + 3):
+                half = (i % 4) + i // 5
+                for xx in range(x - half, x + half + 1):
+                    if 0 <= xx < w and top + i < h: px[xx, top + i] = rgb(p['tree'])
+        x += r.randrange(5, 11)
+    hill(p['near'], ground + 1, 1.2, .13, 1.5)
+    o = owl(); im.alpha_composite(o, (cx - 12, ground - 21))
+    return im
+def up(im, k): return im.resize((im.width * k, im.height * k), Image.NEAREST)
 
-def surface(w, h):
-    s = cairo.ImageSurface(cairo.FORMAT_ARGB32, w, h); return s, cairo.Context(s)
+# ---- UI atlas: 12x12 one-color icons, tinted when they are drawn
+ICONS = {
+'HOME': "......##.... .....####... ....######.. ...########. ..########## .########### ..#########. ..###..####. ..###..####. ..###..####. ............ ............",
+'SEARCH': "...#####.... ..##...##... .##.....##.. .#.......#.. .#.......#.. .#.......#.. .##.....##.. ..##...###.. ...#######.. ........###. .........### ..........#.",
+'HISTORY': "...######... ..##....##.. .##..##..##. .#...##...#. .#...##...#. .#...####.#. .#...####.#. .#........#. .##......##. ..##....##.. ...######... ............",
+'EXIT': ".....##..... .....##..... ..##.##.##.. .##..##..##. .#...##...#. .#...##...#. .#........#. .#........#. .##......##. ..##....##.. ...######... ............",
+'SETTINGS': "..##........ .########### .########### ..##........ ........##.. .########### .########### ........##.. ....##...... .########### .########### ....##......",
+'ABOUT': "....####.... ....####.... ....####.... ............ ...#####.... ...#####.... .....###.... .....###.... .....###.... ...#######.. ...#######.. ............",
+'MENU': "............ .####..####. .####..####. .####..####. .####..####. ............ ............ .####..####. .####..####. .####..####. .####..####. ............",
+'CLOSE': "............ .##......##. .###....###. ..###..###.. ...######... ....####.... ....####.... ...######... ..###..###.. .###....###. .##......##. ............",
+'PLAY': "..##........ ..####...... ..######.... ..########.. ..########## ..########## ..########## ..########## ..########.. ..######.... ..####...... ..##........",
+'PAUSE': "............ ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ..###..###.. ............",
+'EXPAND': "............ .####..####. .####..####. .##......##. .##......##. ............ ............ .##......##. .##......##. .####..####. .####..####. ............",
+'MUSIC': ".....######. .....######. .....#....#. .....#....#. .....#....#. .....#....#. .....#....#. .....#..###. ...###.####. ..####.####. ..####..##.. ...##.......",
+'LEAF': "............ .......####. ....#######. ...########. ..####.####. ..###.#####. ..##.######. ..#.######.. ...######... ..#.###..... .#.......... ............",
+'OWL': ".#........#. .##########. .##########. ##...##...## #..#..#.#..# #.###.#.##.# #..#..#.#..# ##...##...## #####..##### ############ .##########. ..##....##..",
+}
+W, H, CELL = 128, 32, 14
+def atlas():
+    im = Image.new('RGBA', (W, H)); px = im.load()
+    for y in range(12):
+        for x in range(12): px[x, y] = (255, 255, 255, 255)   # solid block, used for every plain rectangle
+    out = ['// Generated by resource/art/make_art.py', '#pragma once', '#define PIXEL_ATLAS_WIDTH %d' % W,
+           '#define PIXEL_ATLAS_HEIGHT %d' % H, '#define PIXEL_ICON_SIZE 12', '', 'enum class PixelIcon {']
+    pos = []
+    for i, (name, bits) in enumerate(ICONS.items(), 1):
+        cx, cy = i % 9 * CELL, i // 9 * CELL
+        rows = bits.split(); assert len(rows) == 12 and all(len(r) == 12 for r in rows), name
+        for y, r in enumerate(rows):
+            for x, c in enumerate(r):
+                if c == '#': px[cx + x, cy + y] = (255, 255, 255, 255)
+        out.append('\t%s,' % name); pos.append('{%d, %d}' % (cx, cy))
+    out += ['};', '// top-left corner of each icon in the atlas', 'static const unsigned char PIXEL_ICON_POS[][2] = {' +
+            ', '.join(pos) + '};', '']
+    open(f'{ROOT}/source/ui/draw/pixel_atlas.hpp', 'w').write('\n'.join(out))
+    return im
+
+def save_t3x(images, fmt, dst, *opts):
+    files = []
+    for i, im in enumerate(images): files.append(f'{TMP}/{os.path.basename(dst)}{i}.png'); im.save(files[-1])
+    subprocess.check_call([TEX3DS, *opts, '-f', fmt, '-z', 'auto', '-o', dst] + files)
 
 # icon
-s, c = surface(48, 48)
-c.set_source_rgb(*rgb('#2A2250')); c.paint()
-c.set_source_rgb(*rgb('#FFC861')); c.arc(24, 25, 19, 0, 7); c.fill()
-tv(c, 24, 28, 36, NIGHT, detail=False)
-s.write_to_png(f'{ROOT}/resource/icon.png')
-# HOME menu banner (transparent around the card)
-s, c = surface(256, 128)
-rrect(c, 8, 6, 240, 116, 16); c.clip(); scene(c, 256, 128, NIGHT, 76)
-s.write_to_png(f'{ROOT}/resource/banner.png')
-# idle screens : #0 for light themes, #1 for dark themes
-tmp = tempfile.mkdtemp(); files = []
-for name, p in (('day', DAY), ('night', NIGHT)):
-    s, c = surface(400, 225); scene(c, 400, 225, p, 132)
-    files.append(f'{tmp}/{name}.png'); s.write_to_png(files[-1])
-subprocess.check_call([os.environ.get('TEX3DS', 'tex3ds'), '--atlas', '-f', 'rgb565', '-z', 'auto', '-o',
-                       f'{ROOT}/romfs/gfx/draw/video_player/banner.t3x', '-p', f'{tmp}/preview.png'] + files)
-print(tmp)
+bg = scene(24, 24, dict(NIGHT, star=None, far='#3B2A6B', near='#3B2A6B', tree='#3B2A6B', sky=['#3B2A6B'], crater='#FFC861'))
+for y in range(24):
+    for x in range(24): bg.putpixel((x, y), rgb('#FFC861' if (x - 11.5) ** 2 + (y - 11.5) ** 2 < 116 else '#3B2A6B'))
+bg.alpha_composite(owl()); up(bg, 2).save(f'{ROOT}/resource/icon.png')
+# HOME menu banner: a card with stepped corners
+card = scene(80, 40, NIGHT, 9)
+for i, n in enumerate((3, 1, 1)):
+    for x in range(n):
+        for xx in (x, 79 - x):
+            for yy in (i, 39 - i): card.putpixel((xx, yy), (0, 0, 0, 0))
+ban = Image.new('RGBA', (256, 128)); ban.paste(up(card, 3), (8, 4)); ban.save(f'{ROOT}/resource/banner.png')
+# idle screens: #0 for light themes, #1 for dark themes
+idle = [up(scene(134, 75, p), 3).crop((1, 0, 401, 225)) for p in (DAY, NIGHT)]
+save_t3x(idle, 'rgb565', f'{ROOT}/romfs/gfx/draw/video_player/banner.t3x', '--atlas')
+save_t3x([atlas()], 'rgba5551', f'{ROOT}/romfs/gfx/draw/square.t3x')
+
+if len(sys.argv) > 1:            # contact sheet to check the art
+    s = Image.new('RGBA', (810, 480), (120, 120, 120, 255))
+    s.paste(idle[0], (0, 0)); s.paste(idle[1], (405, 0)); s.alpha_composite(ban, (0, 235))
+    ic = Image.open(f'{ROOT}/resource/icon.png').convert('RGBA'); s.paste(ic, (270, 240)); s.paste(up(ic, 3), (330, 235))
+    a = atlas(); s.alpha_composite(up(a, 3), (10, 380)); s.save(sys.argv[1])

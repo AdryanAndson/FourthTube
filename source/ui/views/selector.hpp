@@ -103,19 +103,21 @@ struct SelectorView : public FixedSizeView {
 		if (has_info) {
 			double title_width = Draw_get_width(title, 0.5);
 			double info_x = x0 + SMALL_MARGIN + title_width + 5;
-			Draw("ⓘ", info_x, y0, 0.45, 0.5, 0xFFFF9030);
+			Draw("ⓘ", info_x, y0, 0.45, 0.5, COLOR_LINK);
 		}
 
-		if (isBoolean_ && selected_button == 0) {
-			Draw_texture(var_square_image[0], g_theme.accent_negative, button_x_left(selected_button), button_y_pos(),
-			             button_x_size(), button_y_size());
-		} else {
-			Draw_texture(var_square_image[0], g_theme.accent_positive, button_x_left(selected_button), button_y_pos(),
-			             button_x_size(), button_y_size());
+		if (button_num > 0) {
+			int track_x = button_x_left(0) - 3;
+			Pixel_box(LIGHT0_BACK_COLOR, track_x, button_y_pos(), (int)button_x_right(button_num - 1) + 3 - track_x,
+			          button_y_size());
+			u32 color = !isBoolean_ ? LIGHT3_BACK_COLOR : selected_button == 0 ? PIXEL_CORAL : PIXEL_MINT;
+			Pixel_button(color, button_x_left(selected_button), button_y_pos(), button_x_size(), button_y_size());
 		}
 		for (int i = 0; i < button_num; i++) {
 			Draw_x_centered(button_texts[i], button_x_left(i), button_x_right(i), button_y_pos(), 0.5, 0.5,
-			                DEFAULT_TEXT_COLOR);
+			                i != selected_button ? LIGHT0_TEXT_COLOR
+			                : isBoolean_         ? PIXEL_INK
+			                                     : DEFAULT_BACK_COLOR);
 		}
 	}
 	void update_(Hid_info key) override {

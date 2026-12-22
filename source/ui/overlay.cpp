@@ -3,12 +3,9 @@
 #include "headers.hpp"
 #include "ui/ui.hpp"
 
-#define ICON_LINE_HEIGHT 3
-#define ICON_LINE_Y_MARGIN 4
-#define ICON_LINE_X_MARGIN 5
-
-#define CONTENT_HEIGHT 25
-#define CONTENT_WIDTH 120
+#define TILES_PER_ROW 3
+#define TILE_HEIGHT 46
+#define TILE_MARGIN 4
 
 struct Content {
 	std::string string;
@@ -41,56 +38,83 @@ static bool holding_touch = false;
 
 static OverlayDialogView *dialog_view = (new OverlayDialogView(0, 0, 320, 240));
 
-#define menu_icon_background_color (g_theme.menu_bg)
-#define menu_icon_background_color_selected (g_theme.menu_bg_selected)
-#define menu_icon_line_color (g_theme.menu_line)
-#define menu_content_background_color menu_icon_background_color
-#define menu_content_background_color_selected (g_theme.menu_bg_selected)
-#define menu_content_string_color DEFAULT_TEXT_COLOR
-#define menu_content_border_color (g_theme.menu_border)
-
 static bool in_icon(int x, int y) {
 	return x >= menu_icon_x && x < menu_icon_x + OVERLAY_MENU_ICON_SIZE && y >= menu_icon_y &&
 	       y < menu_icon_y + OVERLAY_MENU_ICON_SIZE;
 }
+// the menu is a sheet of tiles right above the bottom edge of the button; the last row is stretched
+struct TileRect {
+	int x, y, width, height;
+};
+static int sheet_height() {
+	int rows = (contents.size() + TILES_PER_ROW - 1) / TILES_PER_ROW;
+	return rows * (TILE_HEIGHT + TILE_MARGIN) + TILE_MARGIN;
+}
+static int sheet_y() { return menu_icon_y - sheet_height(); }
+static TileRect get_tile(int index) {
+	int row = index / TILES_PER_ROW;
+	int in_row = std::min<int>(TILES_PER_ROW, contents.size() - row * TILES_PER_ROW);
+	int column = index % TILES_PER_ROW;
+	int available = 320 - TILE_MARGIN;
+	int left = TILE_MARGIN + available * column / in_row;
+	int right = TILE_MARGIN + available * (column + 1) / in_row;
+	return {left, sheet_y() + TILE_MARGIN + row * (TILE_HEIGHT + TILE_MARGIN), right - left - TILE_MARGIN, TILE_HEIGHT};
+}
 static int content_at(int x, int y) {
-	if (x < 320 - CONTENT_WIDTH) {
-		return -1;
+	for (int i = 0; i < (int)contents.size(); i++) {
+		TileRect tile = get_tile(i);
+		if (x >= tile.x && x < tile.x + tile.width && y >= tile.y && y < tile.y + tile.height) {
+			return i;
+		}
 	}
-	int y_base = menu_icon_y - contents.size() * CONTENT_HEIGHT;
-	if (y < y_base || y >= menu_icon_y) {
-		return -1;
+	return -1;
+}
+static std::pair<PixelIcon, u32> get_tile_style(Content::Type type) {
+	switch (type) {
+	case Content::Type::HOME:
+		return {PixelIcon::HOME, PIXEL_CORAL};
+	case Content::Type::SEARCH:
+		return {PixelIcon::SEARCH, PIXEL_MINT};
+	case Content::Type::HISTORY:
+		return {PixelIcon::HISTORY, PIXEL_AMBER};
+	case Content::Type::SETTINGS:
+		return {PixelIcon::SETTINGS, PIXEL_VIOLET};
+	case Content::Type::ABOUT:
+		return {PixelIcon::ABOUT, PIXEL_SKY};
+	default:
+		return {PixelIcon::EXIT, PIXEL_ROSE};
 	}
-	return (y - y_base) / CONTENT_HEIGHT;
 }
 
 void draw_overlay_menu(int y) {
 	menu_icon_y = y;
 
-	u32 color = holding_touch && in_icon(last_touch_x, last_touch_y) ? menu_icon_background_color_selected
-	                                                                 : menu_icon_background_color;
-	Draw_texture(var_square_image[0], color, menu_icon_x, menu_icon_y, OVERLAY_MENU_ICON_SIZE, OVERLAY_MENU_ICON_SIZE);
-	for (int i = 0; i < 3; i++) {
-		int y = menu_icon_y + (float)(OVERLAY_MENU_ICON_SIZE - ICON_LINE_HEIGHT * 3 - ICON_LINE_Y_MARGIN * 2) / 2 +
-		        i * (ICON_LINE_HEIGHT + ICON_LINE_Y_MARGIN);
-		int x = menu_icon_x + ICON_LINE_X_MARGIN;
-		int width = OVERLAY_MENU_ICON_SIZE - ICON_LINE_X_MARGIN * 2;
-		Draw_texture(var_square_image[0], menu_icon_line_color, x, y, width, ICON_LINE_HEIGHT);
-	}
-
 	if (is_menu_drawn()) {
-		int y_base = menu_icon_y - contents.size() * CONTENT_HEIGHT;
+		Draw_texture(var_square_image[0], 0x90000000, 0, 0, 320, sheet_y());
+		Draw_texture(var_square_image[0], g_theme.menu_bg, 0, sheet_y(), 320, sheet_height());
 		for (int i = 0; i < (int)contents.size(); i++) {
-			color = holding_touch && content_at(last_touch_x, last_touch_y) == i
-			            ? menu_content_background_color_selected
-			            : menu_content_background_color;
-			Draw_texture(var_square_image[0], color, 320 - CONTENT_WIDTH, y_base + i * CONTENT_HEIGHT, CONTENT_WIDTH,
-			             CONTENT_HEIGHT);
-			int string_width = Draw_get_width(contents[i].string, 0.5);
-			int string_x = 320 - CONTENT_WIDTH + (CONTENT_WIDTH - string_width) / 2;
-			Draw(contents[i].string, string_x, y_base + i * CONTENT_HEIGHT + 5, 0.5, 0.5, menu_content_string_color);
+			TileRect tile = get_tile(i);
+			auto style = get_tile_style(contents[i].type);
+			bool pressed = holding_touch && content_at(last_touch_x, last_touch_y) == i;
+			int offset = pressed ? 2 : 0; // the tile sinks
+			if (pressed) {
+				Pixel_box(style.second, tile.x, tile.y + offset, tile.width, tile.height - offset, 3);
+			} else {
+				Pixel_button(style.second, tile.x, tile.y, tile.width, tile.height, 3);
+			}
+			Pixel_icon(style.first, PIXEL_INK, tile.x + (tile.width - 24) / 2, tile.y + 4 + offset, 2);
+			float text_size = std::min(0.45f, 0.45f * (tile.width - 14) / Draw_get_width(contents[i].string, 0.45));
+			Draw_x_centered(contents[i].string, tile.x, tile.x + tile.width, tile.y + 28 + offset, text_size, 0.45,
+			                PIXEL_INK);
 		}
 	}
+
+	bool pressed = holding_touch && in_icon(last_touch_x, last_touch_y);
+	Pixel_button(pressed ? LIGHT2_BACK_COLOR : LIGHT3_BACK_COLOR, menu_icon_x, menu_icon_y, OVERLAY_MENU_ICON_SIZE - 2,
+	             OVERLAY_MENU_ICON_SIZE - 2, 3);
+	Pixel_icon(is_menu_drawn() ? PixelIcon::CLOSE : PixelIcon::MENU, DEFAULT_BACK_COLOR, menu_icon_x + 7,
+	           menu_icon_y + 7);
+
 	if (menu_status == CONFIRMING_CLOSE) {
 		dialog_view->draw();
 	}
@@ -112,13 +136,13 @@ void update_overlay_menu(Hid_info *key) {
 	if (global_current_scene != SceneType::HISTORY) {
 		contents.push_back({LOCALIZED(WATCH_HISTORY), Content::Type::HISTORY});
 	}
-	contents.push_back({LOCALIZED(EXIT_APP), Content::Type::EXIT});
 	if (global_current_scene != SceneType::SETTINGS) {
 		contents.push_back({LOCALIZED(SETTINGS), Content::Type::SETTINGS});
 	}
 	if (global_current_scene != SceneType::ABOUT) {
 		contents.push_back({LOCALIZED(ABOUT), Content::Type::ABOUT});
 	}
+	contents.push_back({LOCALIZED(EXIT_APP), Content::Type::EXIT});
 
 	if (menu_status == CONFIRMING_CLOSE) {
 		holding_touch = false;

@@ -7,6 +7,7 @@
 
 #define VIDEO_LIST_THUMBNAIL_HEIGHT 54
 #define VIDEO_LIST_THUMBNAIL_WIDTH 96
+#define VIDEO_LIST_TEXT_WIDTH 208 // in a 320 px wide list
 
 struct SuccinctVideoView : public FixedSizeView {
   private:
@@ -50,33 +51,57 @@ struct SuccinctVideoView : public FixedSizeView {
 		this->is_playlist = is_playlist;
 		return this;
 	}
-	float get_title_width() const { return x1 - x0 - (get_thumbnail_width() + 3); }
+	float get_title_width() const { return x1 - x0 - (get_thumbnail_width() + 16); }
+
+	// a card instead of a full-width row
+	void draw_background() const override {
+		if (!get_background_color) {
+			return;
+		}
+		if (touch_darkness > 0 && touch_darkness < 1) {
+			var_need_refresh = true;
+		}
+		Pixel_box(card_color(), x0 + 2, y0, x1 - x0 - 7, y1 - y0);
+	}
+	u32 card_color() const { return theme_lerp_color(g_theme.surface_0, g_theme.surface_1, touch_darkness); }
 
 	void draw_() const override {
-		thumbnail_draw(thumbnail_handle, x0, y0, get_thumbnail_width(), get_thumbnail_height());
-		if (bottom_right_overlay.size()) {
-			float overlay_width = Draw_get_width(bottom_right_overlay, DURATION_FONT_SIZE);
-			Draw_texture(var_square_image[0], 0xBB000000, x0 + get_thumbnail_width() - overlay_width - 2,
-			             y0 + get_thumbnail_height() - 10, overlay_width + 2, 10);
-			Draw(bottom_right_overlay, x0 + get_thumbnail_width() - overlay_width - 1, y0 + get_thumbnail_height() - 11,
-			     DURATION_FONT_SIZE, DURATION_FONT_SIZE, (u32)-1);
+		int thumb_x = x0 + 2;
+		int thumb_width = get_thumbnail_width();
+		int thumb_height = get_thumbnail_height();
+		if (!thumbnail_draw(thumbnail_handle, thumb_x, y0, thumb_width, thumb_height)) {
+			Draw_texture(var_square_image[0], LIGHT1_BACK_COLOR, thumb_x, (int)y0, thumb_width, thumb_height);
+			Pixel_icon(PixelIcon::PLAY, LIGHT2_BACK_COLOR, thumb_x + (thumb_width - 24) / 2, y0 + (thumb_height - 24) / 2,
+			           2);
 		}
 		if (is_playlist) {
-			double overlay_proportion = 0.3;
-			Draw_texture(var_square_image[0], 0xA0000000, x0 + get_thumbnail_width() * (1 - overlay_proportion), y0,
-			             get_thumbnail_width() * overlay_proportion, get_thumbnail_height());
-			Draw_x_centered(LOCALIZED(PLAYLIST_SHORT), x0 + get_thumbnail_width() * (1 - overlay_proportion),
-			                x0 + get_thumbnail_width(), (y1 + y0) / 2 - 8, 0.5, 0.5, (u32)-1);
+			int overlay_width = thumb_width * 0.3;
+			Draw_texture(var_square_image[0], 0xC038161B, thumb_x + thumb_width - overlay_width, (int)y0, overlay_width,
+			             thumb_height);
+			Draw_x_centered(LOCALIZED(PLAYLIST_SHORT), thumb_x + thumb_width - overlay_width, thumb_x + thumb_width,
+			                (y1 + y0) / 2 - 8, 0.5, 0.5, (u32)-1);
 		}
+		// only the left corners touch the outside of the card
+		u32 outside = DEFAULT_BACK_COLOR;
+		Draw_texture(var_square_image[0], outside, thumb_x, (int)y0, 2, 2);
+		Draw_texture(var_square_image[0], outside, thumb_x, (int)y0 + thumb_height - 2, 2, 2);
+		if (bottom_right_overlay.size()) {
+			int overlay_width = Draw_get_width(bottom_right_overlay, DURATION_FONT_SIZE) + 6;
+			int overlay_x = thumb_x + thumb_width - overlay_width - 2;
+			Pixel_box(PIXEL_INK, overlay_x, y0 + thumb_height - 13, overlay_width, 11, 1);
+			Draw(bottom_right_overlay, overlay_x + 3, y0 + thumb_height - 13, DURATION_FONT_SIZE, DURATION_FONT_SIZE,
+			     (u32)-1);
+		}
+		int text_x = thumb_x + thumb_width + 5;
 		float y = y0;
-		for (auto line : title_lines) {
-			Draw(line, x0 + get_thumbnail_width() + 3, y, 0.5, 0.5, DEFAULT_TEXT_COLOR);
+		for (auto &line : title_lines) {
+			Draw(line, text_x, y, 0.5, 0.5, DEFAULT_TEXT_COLOR);
 			y += DEFAULT_FONT_INTERVAL;
 		}
-		y += 2;
-		for (auto line : auxiliary_lines) {
-			Draw(line, x0 + get_thumbnail_width() + 3, y, 0.5, 0.5, LIGHT0_TEXT_COLOR);
-			y += DEFAULT_FONT_INTERVAL;
+		y += 1;
+		for (auto &line : auxiliary_lines) {
+			Draw(line, text_x, y, 0.45, 0.45, LIGHT1_TEXT_COLOR);
+			y += DEFAULT_FONT_INTERVAL - 1;
 		}
 	}
 	void update_(Hid_info key) override {}

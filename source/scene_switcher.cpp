@@ -456,8 +456,16 @@ void Menu_worker_thread(void *arg) {
 		count++;
 
 		if (count >= 20) {
+			int prev_state[] = {var_minutes, var_wifi_signal, var_battery_level_raw, var_battery_charge};
 			Menu_get_system_info();
-			var_need_refresh = true;
+			int cur_state[] = {var_minutes, var_wifi_signal, var_battery_level_raw, var_battery_charge};
+			// nothing on the screen changes every second unless something is playing
+			static int idle_seconds = 0;
+			if (video_is_playing() || var_show_fps || !std::equal(cur_state, cur_state + 4, prev_state) ||
+			    ++idle_seconds >= 5) {
+				idle_seconds = 0;
+				var_need_refresh = true;
+			}
 			count = 0;
 		}
 

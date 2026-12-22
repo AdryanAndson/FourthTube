@@ -161,7 +161,7 @@ void ScrollView::draw_slider_bar() const {
 	if (content_height > displayed_height) {
 		float bar_len = displayed_height * displayed_height / (float)content_height;
 		float bar_pos = (float)offset / (float)content_height * displayed_height;
-		Draw_texture(var_square_image[0], DEF_DRAW_GRAY, x1 - 3, y0 + bar_pos, 3, bar_len);
+		Draw_texture(var_square_image[0], LIGHT2_BACK_COLOR, x1 - 3, (int)(y0 + bar_pos), 3, std::max(8, (int)bar_len));
 	}
 
 	if (pull_to_refresh_enabled && pull_refresh_loading) {
