@@ -10,7 +10,7 @@
 struct NetworkStream {
 	static constexpr u64 BLOCK_SIZE = 0x40000; // 256 KiB
 	static constexpr u64 NEW3DS_MAX_CACHE_BLOCKS = 12 * 1000 * 1000 / BLOCK_SIZE;
-	static constexpr u64 OLD3DS_MAX_CACHE_BLOCKS = 4 * 1000 * 1000 / BLOCK_SIZE;
+	static constexpr u64 OLD3DS_MAX_CACHE_BLOCKS = 8; // 2 MB per stream, over 1 min at 240p
 	static constexpr int RETRY_CNT_MAX = 1;
 	static u64 get_block_num(u64 size) { return (size + BLOCK_SIZE - 1) / BLOCK_SIZE; }
 

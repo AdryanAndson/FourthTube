@@ -1,4 +1,5 @@
 #include "headers.hpp"
+#include "system/old3ds_guard.hpp"
 
 void Logger::init() { osTickCounterStart(&stopwatch); }
 void Logger::log(LogLevel level, const std::string &str) {
@@ -22,6 +23,10 @@ void Logger::log(LogLevel level, const std::string &str) {
 		var_need_refresh = true;
 	}
 	content_lock.unlock();
+
+	if (level == LogLevel::ERROR) {
+		old3ds_diag_write("ERROR " + str.substr(0, 200));
+	}
 }
 void Logger::update(Hid_info key) {
 	if (draw_enabled) { // move only if drawing is enabled

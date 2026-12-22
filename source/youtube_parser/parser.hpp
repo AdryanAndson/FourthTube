@@ -50,6 +50,9 @@ struct YouTubeSuccinctItem {
 	}
 };
 
+extern bool var_is_new3ds;
+#define OLD3DS_RESULT_MAX 100 // the lists never shrink, so stop loading at some point on the old 3DS
+
 struct YouTubeSearchResult {
 	std::string error;
 	std::string estimated_result_num;
@@ -57,7 +60,9 @@ struct YouTubeSearchResult {
 
 	std::string continue_token;
 
-	bool has_more_results() const { return continue_token != ""; }
+	bool has_more_results() const {
+		return continue_token != "" && (var_is_new3ds || results.size() < OLD3DS_RESULT_MAX);
+	}
 	void load_more_results();
 };
 YouTubeSearchResult youtube_load_search(std::string url);
@@ -261,7 +266,9 @@ struct YouTubeHomeResult {
 	std::vector<YouTubeVideoSuccinct> videos;
 	std::string continue_token;
 	std::string visitor_data;
-	bool has_more_results() const { return continue_token != "" && visitor_data != ""; }
+	bool has_more_results() const {
+		return continue_token != "" && visitor_data != "" && (var_is_new3ds || videos.size() < OLD3DS_RESULT_MAX);
+	}
 	void load_more_results();
 };
 YouTubeHomeResult youtube_load_home_page();

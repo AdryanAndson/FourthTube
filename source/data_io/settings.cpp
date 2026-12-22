@@ -1,4 +1,5 @@
 #include "headers.hpp"
+#include "system/old3ds_guard.hpp"
 #include "settings.hpp"
 #include "youtube_parser/parser.hpp"
 #include "scenes/video_player.hpp"
@@ -77,6 +78,9 @@ void load_settings() {
 	var_autoplay_level = std::min(2, std::max(0, load_int("autoplay_level", 2)));
 	var_loop_mode = std::min(2, std::max(0, load_int("loop_mode", 0)));
 	var_video_quality = std::min(480, std::max(0, load_int("video_quality", var_is_new3ds ? 360 : 144)));
+	if (!var_is_new3ds) {
+		var_video_quality = std::min(OLD3DS_MAX_VIDEO_QUALITY, var_video_quality);
+	}
 	var_forward_buffer_ratio = std::max(0.1, std::min(1.0, load_double("forward_buffer_ratio", 0.8)));
 	var_history_enabled = load_int("history_enabled", 1);
 	var_video_show_debug_info = load_int("video_show_debug_info", 0);

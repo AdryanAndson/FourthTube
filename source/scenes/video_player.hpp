@@ -8,6 +8,13 @@ void VideoPlayer_resume(std::string arg);
 
 #define VIDEO_PLAYING_BAR_HEIGHT 20
 bool video_is_playing(void);
+
+// used by old3ds_guard.cpp
+void video_guard_trim_cache();
+std::string video_guard_status();
+bool video_guard_is_lagging();
+bool video_guard_lower_quality(bool allow_audio_only); // returns whether anything changed
+void video_guard_stop();
 void video_draw_playing_bar();
 void video_update_playing_bar(Hid_info key);
 

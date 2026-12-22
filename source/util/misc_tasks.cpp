@@ -5,6 +5,7 @@
 #include "data_io/string_resource.hpp"
 #include "system/change_setting.hpp"
 #include "headers.hpp"
+#include "system/old3ds_guard.hpp"
 
 static bool should_be_running = true;
 static bool request[100];
@@ -14,7 +15,10 @@ void misc_tasks_request(int type) { request[type] = true; }
 void misc_tasks_thread_func(void *arg) {
 	(void)arg;
 
+	old3ds_diag_init();
+
 	while (should_be_running) {
+		old3ds_guard_tick();
 		if (request[TASK_SAVE_SETTINGS]) {
 			request[TASK_SAVE_SETTINGS] = false;
 			save_settings();

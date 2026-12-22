@@ -22,6 +22,9 @@ void thumbnail_set_priorities(const std::vector<std::pair<int, int>> &priority_l
 
 void thumbnail_set_active_scene(SceneType type);
 
+// drop the downloaded images that are kept for reuse until at most `max_num` are left
+void thumbnail_trim_cache(size_t max_num);
+
 bool thumbnail_is_available(const std::string &url);
 bool thumbnail_is_available(int handle);
 int thumbnail_get_status_code(const std::string &url);

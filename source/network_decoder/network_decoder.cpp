@@ -1230,9 +1230,12 @@ Result_with_string NetworkDecoder::get_decoded_video_frame(int width, int height
 	}
 
 	buffered_pts_list_lock.lock();
-	my_assert(buffered_pts_list.size());
-	*cur_pos = *buffered_pts_list.begin();
-	buffered_pts_list.erase(buffered_pts_list.begin());
+	if (buffered_pts_list.size()) {
+		*cur_pos = *buffered_pts_list.begin();
+		buffered_pts_list.erase(buffered_pts_list.begin());
+	} else { // drop the frame rather than crash the console
+		result.code = DEF_ERR_NEED_MORE_INPUT;
+	}
 	buffered_pts_list_lock.unlock();
 
 	return result;

@@ -1,6 +1,8 @@
 #include "headers.hpp"
 #include "network_io.hpp"
 #include "thumbnail_loader.hpp"
+#include "system/old3ds_guard.hpp"
+#include "scenes/video_player.hpp"
 #include <set>
 #include <map>
 #include <queue>
@@ -37,7 +39,9 @@ static std::map<std::string, std::vector<u8>> thumbnail_cache;
 static int thumbnail_free_time_cnter = 0; // incremented each time when a thumbnail is freed
 static std::map<std::string, int> thumbnail_free_time;
 
-#define THUMBNAIL_CACHE_MAX 300 // 4 KB * 300 = 1.2 MB
+#define THUMBNAIL_CACHE_MAX (size_t)(var_is_new3ds ? 300 : OLD3DS_THUMBNAIL_CACHE_MAX) // 4 KB * 300 = 1.2 MB
+#define OLD3DS_BATCH_MAX 6
+#define OLD3DS_BATCH_MAX_PLAYING 2
 
 struct URLStatus {
 	std::set<int> handles;
@@ -124,6 +128,14 @@ void thumbnail_set_priorities(const std::vector<std::pair<int, int>> &priority_l
 		}
 		requests[i.first].priority = i.second;
 	}
+	resource_lock.unlock();
+}
+void thumbnail_trim_cache(size_t max_num) {
+	resource_lock.lock();
+	for (auto itr = thumbnail_cache.begin(); itr != thumbnail_cache.end() && thumbnail_cache.size() > max_num;) {
+		itr = thumbnail_cache.erase(itr);
+	}
+	thumbnail_free_time.clear();
 	resource_lock.unlock();
 }
 void thumbnail_set_active_scene(SceneType type) { active_scene = type; }
@@ -309,17 +321,32 @@ void thumbnail_downloader_thread_func(void *arg) {
 			}
 		}
 
+		// all the raw images of a batch are in memory at once, and decoding them competes with the video
+		if (!var_is_new3ds) {
+			bool playing = video_is_playing();
+			size_t batch_max = playing ? OLD3DS_BATCH_MAX_PLAYING : OLD3DS_BATCH_MAX;
+			if (download_list.size() > batch_max) {
+				download_list.resize(batch_max);
+			}
+			if (playing) {
+				usleep(300000);
+			}
+		}
+
 		std::vector<NetworkResult> results(download_list.size());
 		std::vector<int> uncached_index_list;
 		std::vector<int> cached_index_list;
 		for (size_t i = 0; i < download_list.size(); i++) {
-			if (thumbnail_cache.count(download_list[i].url)) {
+			resource_lock.lock(); // the cache can be trimmed from another thread
+			auto cached = thumbnail_cache.find(download_list[i].url);
+			if (cached != thumbnail_cache.end()) {
 				results[i].status_code = 0; // cached
-				results[i].data = thumbnail_cache[download_list[i].url];
+				results[i].data = cached->second;
 				cached_index_list.push_back(i);
 			} else {
 				uncached_index_list.push_back(i);
 			}
+			resource_lock.unlock();
 		}
 
 		auto load_downloaded_thumbnail = [&](int i) {

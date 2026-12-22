@@ -1,10 +1,11 @@
 name: C/C++ CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [ main ]
+    branches: [ main, old3ds ]
   pull_request:
-    branches: [ main ]
+    branches: [ main, old3ds ]
 
 jobs:
   build:
@@ -51,7 +52,7 @@ jobs:
       with:
         name: Build
         path: |
-          FourthTube.3dsx
-          FourthTube.cia
-          FourthTube.elf
+          FourthTubeOld.3dsx
+          FourthTubeOld.cia
+          FourthTubeOld.elf
         if-no-files-found: error

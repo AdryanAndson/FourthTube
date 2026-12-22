@@ -1,4 +1,5 @@
 #include "headers.hpp"
+#include "system/old3ds_guard.hpp"
 #include <vector>
 #include <numeric>
 #include <math.h>
@@ -110,6 +111,21 @@ YouTubeVideoDetail cur_video_info;
 YouTubeVideoDetail playing_video_info;
 std::map<std::string, YouTubeVideoDetail> video_info_cache;
 int video_retry_left = 0;
+int quality_cap = 480; // lowered for the rest of the session when the old 3DS can't keep up
+
+// 240p (even vertical, 240x426) fits in 512x512, which takes 1 MB for both textures instead of 4 MB
+static int video_texture_size() { return var_is_new3ds ? 1024 : 512; }
+
+// `small_resource_lock` must be locked
+static void trim_video_info_cache() {
+	for (auto itr = video_info_cache.begin(); itr != video_info_cache.end();) {
+		if (itr->first != cur_displaying_url && itr->first != cur_playing_url) {
+			itr = video_info_cache.erase(itr);
+		} else {
+			itr++;
+		}
+	}
+}
 
 std::set<PostView *> comment_thumbnail_loaded_list;
 
@@ -581,7 +597,7 @@ debug_info_view =
     vid_convert_time = 0;
 
     for (int i = 0; i < 2; i++) {
-	    result = Draw_c2d_image_init(&vid_image[i], 1024, 1024, GPU_RGB565);
+	    result = Draw_c2d_image_init(&vid_image[i], video_texture_size(), video_texture_size(), GPU_RGB565);
 	    if (result.code != 0) {
 		    Util_err_set_error_message(DEF_ERR_OUT_OF_LINEAR_MEMORY_STR, "", DEF_SAPP0_INIT_STR,
 		                               DEF_ERR_OUT_OF_LINEAR_MEMORY);
@@ -748,12 +764,21 @@ debug_info_view =
 #define CAPTION_TIMESTAMP_WIDTH 60
 #define CAPTION_CONTENT_MAX_WIDTH (320 - CAPTION_TIMESTAMP_WIDTH)
 
+    // each entry costs memory permanently, so the lists are capped on the old 3DS
+    static bool can_load_more_suggestions() {
+	    return cur_video_info.has_more_suggestions() &&
+	           (var_is_new3ds || cur_video_info.suggestions.size() < OLD3DS_LIST_MAX);
+    }
+    static bool can_load_more_comments() {
+	    return cur_video_info.has_more_comments() &&
+	           (var_is_new3ds || cur_video_info.comments.size() < OLD3DS_LIST_MAX);
+    }
     static void update_suggestion_bottom_view() {
 	    delete suggestion_bottom_view;
-	    if (cur_video_info.error != "" || cur_video_info.has_more_suggestions() || !cur_video_info.suggestions.size()) {
+	    if (cur_video_info.error != "" || can_load_more_suggestions() || !cur_video_info.suggestions.size()) {
 		    TextView *bottom_view = (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL * 2))
 		                                ->set_text(cur_video_info.error != ""              ? cur_video_info.error
-		                                           : cur_video_info.has_more_suggestions() ? LOCALIZED(LOADING)
+		                                           : can_load_more_suggestions() ? LOCALIZED(LOADING)
 		                                           : !cur_video_info.suggestions.size()    ? LOCALIZED(EMPTY)
 		                                                                                   : "IE")
 		                                ->set_font_size(0.5, DEFAULT_FONT_INTERVAL)
@@ -761,7 +786,7 @@ debug_info_view =
 		                                ->set_y_alignment(TextView::YAlign::UP);
 
 		    suggestion_tab_view->set_on_child_drawn(1, [](const ScrollView &, int) {
-			    if (cur_video_info.has_more_suggestions() && cur_video_info.error == "") {
+			    if (can_load_more_suggestions() && cur_video_info.error == "") {
 				    if (!is_async_task_running(load_video_page) && !is_async_task_running(load_more_suggestions)) {
 					    queue_async_task(load_more_suggestions, &cur_video_info);
 				    }
@@ -793,12 +818,12 @@ debug_info_view =
 
     static void update_comment_bottom_view() {
 	    delete comments_bottom_view;
-	    if (cur_video_info.comments_disabled || cur_video_info.error != "" || cur_video_info.has_more_comments() ||
+	    if (cur_video_info.comments_disabled || cur_video_info.error != "" || can_load_more_comments() ||
 	        !cur_video_info.comments.size()) {
 		    TextView *bottom_view = (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL * 2))
 		                                ->set_text(cur_video_info.comments_disabled     ? LOCALIZED(COMMENTS_DISABLED)
 		                                           : cur_video_info.error != ""         ? cur_video_info.error
-		                                           : cur_video_info.has_more_comments() ? LOCALIZED(LOADING)
+		                                           : can_load_more_comments() ? LOCALIZED(LOADING)
 		                                           : !cur_video_info.comments.size()    ? LOCALIZED(NO_COMMENTS)
 		                                                                                : "IE")
 		                                ->set_font_size(0.5, DEFAULT_FONT_INTERVAL)
@@ -806,7 +831,7 @@ debug_info_view =
 		                                ->set_y_alignment(TextView::YAlign::UP);
 
 		    comment_tab_view->set_on_child_drawn(2, [](const ScrollView &, int) {
-			    if (cur_video_info.has_more_comments() && cur_video_info.error == "") {
+			    if (can_load_more_comments() && cur_video_info.error == "") {
 				    if (!is_async_task_running(load_video_page) && !is_async_task_running(load_more_comments)) {
 					    queue_async_task(load_more_comments, &cur_video_info);
 				    }
@@ -1309,6 +1334,9 @@ debug_info_view =
 	    return;
     }
     cur_video_info = tmp_video_info;
+    if (!var_is_new3ds) {
+	    trim_video_info_cache();
+    }
     video_info_cache[url] = tmp_video_info;
     if (cur_video_info.playlist.videos.size()) {
 	    main_view
@@ -1440,6 +1468,9 @@ debug_info_view =
 		    }
 	    } else {
 		    video_p_value = var_video_quality;
+		    if (video_p_value > quality_cap && is_available(quality_cap)) {
+			    video_p_value = quality_cap;
+		    }
 	    }
     }
 
@@ -1472,6 +1503,7 @@ debug_info_view =
 		    audio_only_mode = true;
 	    } else {
 		    int new_p_value = available_qualities[view.selected_button - 1];
+		    quality_cap = 480; // the user knows better
 		    if (audio_only_mode || video_p_value != new_p_value) {
 			    changed = true;
 		    }
@@ -1806,6 +1838,61 @@ debug_info_view =
 	    send_seek_request_wo_lock(pos);
 	    small_resource_lock.unlock();
     }
+
+    // START : functions called from old3ds_guard.cpp
+    void video_guard_trim_cache() {
+	    small_resource_lock.lock();
+	    trim_video_info_cache();
+	    small_resource_lock.unlock();
+    }
+    std::string video_guard_status() {
+	    if (!vid_play_request) {
+		    return "video:off";
+	    }
+	    return "video:" + (audio_only_mode ? std::string("audio") : std::to_string((int)video_p_value) + "p") +
+	           " pos:" + std::to_string((int)vid_current_pos) + (vid_pausing ? " paused" : "");
+    }
+    bool video_guard_is_lagging() {
+	    if (!vid_play_request || !network_decoder.ready || audio_only_mode || vid_pausing || vid_pausing_seek ||
+	        vid_seek_request || vid_change_video_request || vid_total_frames < 180 || !(vid_framerate > 0)) {
+		    return false;
+	    }
+	    // the average interval matches the frame time as long as decoding keeps up
+	    return vid_recent_total_time / 90 * network_decoder.get_tempo() > vid_frametime * 1.15;
+    }
+    bool video_guard_lower_quality(bool allow_audio_only) {
+	    bool changed = false;
+	    small_resource_lock.lock();
+	    if (vid_already_init && vid_play_request && network_decoder.ready && !audio_only_mode &&
+	        !vid_change_video_request) {
+		    if (video_p_value > 144 && playing_video_info.video_stream_urls.count(144)) {
+			    video_p_value = quality_cap = 144;
+			    video_quality_selector_view->selected_button = 1; // the qualities are sorted, 144p comes first
+			    changed = true;
+		    } else if (allow_audio_only && playing_video_info.audio_stream_url != "") {
+			    audio_only_mode = true;
+			    video_quality_selector_view->selected_button = 0;
+			    changed = true;
+		    }
+		    if (changed) {
+			    seek_at_init_request = vid_current_pos;
+			    vid_change_video_request = true;
+			    network_decoder.interrupt = true;
+			    var_need_refresh = true;
+		    }
+	    }
+	    small_resource_lock.unlock();
+	    return changed;
+    }
+    void video_guard_stop() {
+	    small_resource_lock.lock();
+	    vid_play_request = false;
+	    if (network_decoder.ready) {
+		    network_decoder.interrupt = true;
+	    }
+	    small_resource_lock.unlock();
+    }
+    // END : functions called from old3ds_guard.cpp
 
     bool video_is_playing() {
 	    if (!vid_play_request && vid_pausing_seek) {
@@ -2438,7 +2525,8 @@ debug_info_view =
 						    vid_tex_width[texture_index_head] = vid_width_org;
 						    vid_tex_height[texture_index_head] = vid_height_org;
 						    result = Draw_set_texture_data(&vid_image[texture_index_head], video, vid_width,
-						                                   vid_height_org, 1024, 1024, GPU_RGB565);
+						                                   vid_height_org, video_texture_size(), video_texture_size(),
+						                                   GPU_RGB565);
 						    if (result.code != 0) {
 							    logger.error(DEF_SAPP0_CONVERT_THREAD_STR,
 							                 "Draw_set_texture_data()..." + result.string + result.error_description,

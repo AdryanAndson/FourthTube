@@ -1,3 +1,12 @@
+# FourthTube Old
+
+Unofficial fork of [FourthTube](https://github.com/erievs/FourthTube) tuned for the original 3DS, 3DS XL and 2DS (GPL-3.0).
+Please report problems with this fork here, not to the FourthTube developers.
+
+If it crashes, `/3ds/FourthTubeOld/diag.txt` on the SD card (or `diag_prev.txt` after opening the app again) tells how much memory was left.
+
+---
+
 # FourthTube  
 
 A work-in-progress homebrew YouTube client for the 3DS  

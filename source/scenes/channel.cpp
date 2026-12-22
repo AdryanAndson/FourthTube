@@ -407,6 +407,12 @@ void Channel_init(void) {
 	    return res;
     }
 
+    void Channel_trim_cache(void) {
+	    resource_lock.lock();
+	    channel_info_cache.clear();
+	    resource_lock.unlock();
+    }
+
     static void load_channel(void *) {
 	    resource_lock.lock();
 	    auto url = cur_channel_url;
@@ -481,6 +487,9 @@ void Channel_init(void) {
 		    return;
 	    }
 	    channel_info = result;
+	    if (!var_is_new3ds) {
+		    channel_info_cache.clear(); // each channel can take hundreds of KBs
+	    }
 	    channel_info_cache[url] = result;
 
 	    // Update sort selector to match loaded content
