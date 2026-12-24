@@ -1,5 +1,6 @@
 #include "internal_common.hpp"
 #include "parser.hpp"
+#include "caption.hpp"
 #include <iostream>
 #include "../variables.hpp"
 #include <iomanip>
@@ -10,6 +11,52 @@
 #include "../system/file.hpp"
 #include "rapidjson/prettywriter.h"
 #include "rapidjson/stringbuffer.h"
+
+// The caption list comes with the same answer as the streams, so no extra request is needed
+static void extract_caption_tracks(RJson player_response, YouTubeVideoDetail &res) {
+	RJson captions = player_response["captions"]["playerCaptionsTracklistRenderer"];
+	std::vector<YouTubeVideoDetail::CaptionBaseLanguage> tracks;
+
+	for (auto track : captions["captionTracks"].array_items()) {
+		YouTubeVideoDetail::CaptionBaseLanguage cur_lang;
+		cur_lang.name = get_text_from_object(track["name"]);
+		cur_lang.lang = track["languageCode"].string_value();
+		cur_lang.is_auto = track["kind"].string_value() == "asr";
+		// a video can have both manual and automatic captions in the same language
+		cur_lang.id = track["vssId"].string_value();
+		if (cur_lang.id == "") {
+			cur_lang.id = (cur_lang.is_auto ? "a." : ".") + cur_lang.lang;
+		}
+		cur_lang.base_url = track["baseUrl"].string_value();
+		cur_lang.is_translatable = track["isTranslatable"].bool_value();
+		if (cur_lang.base_url == "" || timed_text_url_needs_token(cur_lang.base_url)) {
+			continue;
+		}
+		if (cur_lang.name == "") {
+			cur_lang.name = cur_lang.lang;
+		}
+		tracks.push_back(cur_lang);
+	}
+	if (tracks.empty()) {
+		return;
+	}
+	res.caption_base_languages = tracks;
+
+	res.caption_translation_languages.clear();
+	for (auto translation_lang : captions["translationLanguages"].array_items()) {
+		YouTubeVideoDetail::CaptionTranslationLanguage cur_lang;
+		cur_lang.name = get_text_from_object(translation_lang["languageName"]);
+		cur_lang.id = translation_lang["languageCode"].string_value();
+		res.caption_translation_languages.push_back(cur_lang);
+	}
+	if (res.caption_translation_languages.empty()) {
+		// only the browser clients list them, but the translation itself works for the others too
+		res.caption_translation_languages = {{"Português", "pt"}, {"English", "en"},  {"Español", "es"},
+		                                     {"Français", "fr"},  {"Deutsch", "de"},  {"Italiano", "it"},
+		                                     {"日本語", "ja"},    {"한국어", "ko"},   {"简体中文", "zh-Hans"},
+		                                     {"Русский", "ru"},   {"Nederlands", "nl"}, {"Polski", "pl"}};
+	}
+}
 
 static bool extract_player_data(Document &json_root, RJson player_response, YouTubeVideoDetail &res) {
 	res.playability_status = player_response["playabilityStatus"]["status"].string_value();
@@ -112,48 +159,7 @@ static bool extract_player_data(Document &json_root, RJson player_response, YouT
 		}
 	}
 
-	std::string captions_content;
-	std::map<std::string, std::string> caption_headers;
-
-	// video client for captions
-	bool use_android_vr_for_captions = OAuth::is_authenticated();
-
-	if (use_android_vr_for_captions) {
-		captions_content =
-		    R"({"context": {"client": {"hl": "%0","gl": "%1","clientName": "ANDROID_VR","clientVersion": "1.65.10","deviceMake": "Oculus","deviceModel": "Quest 3","androidSdkVersion": "34","osName": "Android","osVersion": "14"}}, "videoId": "%2"})";
-		caption_headers["Authorization"] = "Bearer " + OAuth::get_access_token();
-	} else {
-		captions_content =
-		    R"({"context": {"client": {"hl": "%0","gl": "%1","clientName": "MWEB","clientVersion": "2.20241202.07.00"}}, "videoId": "%2"})";
-	}
-
-	str_replace_all(captions_content, "%0", language_code);
-	str_replace_all(captions_content, "%1", country_code);
-	str_replace_all(captions_content, "%2", res.id);
-
-	access_and_parse_json(
-	    [&]() { return http_post_json(get_innertube_api_url("player"), captions_content, caption_headers); },
-	    [&](Document &, RJson mweb_data) {
-		    RJson captions = mweb_data["captions"]["playerCaptionsTracklistRenderer"];
-
-		    for (auto base_lang : captions["captionTracks"].array_items()) {
-			    YouTubeVideoDetail::CaptionBaseLanguage cur_lang;
-			    cur_lang.name = get_text_from_object(base_lang["name"]);
-			    cur_lang.id = base_lang["languageCode"].string_value();
-			    cur_lang.base_url = base_lang["baseUrl"].string_value();
-			    cur_lang.is_translatable = base_lang["isTranslatable"].bool_value();
-			    res.caption_base_languages.push_back(cur_lang);
-			    logger.info("Caption Data", cur_lang.base_url);
-		    }
-
-		    for (auto translation_lang : captions["translationLanguages"].array_items()) {
-			    YouTubeVideoDetail::CaptionTranslationLanguage cur_lang;
-			    cur_lang.name = get_text_from_object(translation_lang["languageName"]);
-			    cur_lang.id = translation_lang["languageCode"].string_value();
-			    res.caption_translation_languages.push_back(cur_lang);
-		    }
-	    },
-	    [&](const std::string &error) { debug_error((res.error = "[v-cap-mweb] " + error)); });
+	extract_caption_tracks(player_response, res);
 
 	return true;
 }
@@ -607,8 +613,13 @@ static const PlayerClient player_clients[] = {
      R"("clientName": "VISIONOS","clientVersion": "1.02","deviceMake": "Apple","deviceModel": "RealityDevice17,1","osName": "visionOS","osVersion": "26.5.23O471")",
      "Mozilla/5.0 (Macintosh; Intel Mac OS X 15_7_3) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.0 "
      "Safari/605.1.15"},
+    // Not used for videos (its streams need a token), only as a last resort for the caption list
+    {"Mobile web", "2", "2.20260708.05.00", R"("clientName": "MWEB","clientVersion": "2.20260708.05.00")",
+     "Mozilla/5.0 (iPad; CPU OS 16_7_10 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 "
+     "Mobile/15E148 Safari/604.1,gzip(gfe)"},
 };
-static constexpr int PLAYER_CLIENT_NUM = 3;
+static constexpr int PLAYER_CLIENT_NUM = 3; // the ones that can be used for videos
+static constexpr int CAPTION_ONLY_CLIENT = 3;
 
 // the n-th client to try : the one from the settings first, then visionOS, iOS Producer and Android VR
 static int get_player_client(int n) {
@@ -679,6 +690,7 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 
 	std::string video_content;
 	std::string visitor_data = extractVisitorData();
+	res.visitor_data = visitor_data;
 
 	// Use Android VR client when authenticated, regardless of var_player_response setting
 	// (unless its streams have just been refused)
@@ -771,6 +783,9 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 			}
 		}
 
+		if (!use_android_vr) {
+			res.player_client = get_player_client(first_client);
+		}
 		write_player_diag(use_android_vr ? "account" : player_clients[get_player_client(first_client)].name, res);
 		// If this client got nothing we can play, ask the others
 		for (int i = use_android_vr ? 0 : 1; i < PLAYER_CLIENT_NUM && !has_usable_streams(res) && !res.is_upcoming;
@@ -815,6 +830,7 @@ YouTubeVideoDetail youtube_load_video_page(std::string url) {
 				res.both_stream_url = attempt.both_stream_url;
 				res.caption_base_languages = attempt.caption_base_languages;
 				res.caption_translation_languages = attempt.caption_translation_languages;
+				res.player_client = client;
 			}
 		}
 		if (!has_usable_streams(res)) {
@@ -1033,115 +1049,127 @@ void YouTubeVideoDetail::Comment::load_more_replies() {
 	    [&](const std::string &error) { debug_error((this->error = "[v-rep+] " + error)); });
 }
 
-void YouTubeVideoDetail::load_caption(const std::string &base_lang_id, const std::string &translation_lang_id) {
-	int base_lang_index = -1;
-	for (size_t i = 0; i < caption_base_languages.size(); i++) {
-		if (caption_base_languages[i].id == base_lang_id) {
-			base_lang_index = i;
+// The other clients are asked for their caption list, one per call. false if there is none left.
+static bool load_caption_tracks_from_next_client(YouTubeVideoDetail &detail) {
+	static const int clients[] = {2, 0, CAPTION_ONLY_CLIENT}; // visionOS, iOS Producer, mobile website
+	while (detail.caption_clients_tried < (int)(sizeof(clients) / sizeof(clients[0]))) {
+		int client = clients[detail.caption_clients_tried++];
+		if (client == detail.player_client) {
+			continue;
+		}
+		if (detail.visitor_data == "") {
+			detail.visitor_data = extractVisitorData();
+		}
+		bool found = false;
+		access_and_parse_json(
+		    [&]() {
+			    return http_post_json(get_innertube_api_url("player"),
+			                          get_player_request(client, detail.id, "", detail.visitor_data),
+			                          get_player_headers(client, detail.visitor_data));
+		    },
+		    [&](Document &, RJson data) {
+			    YouTubeVideoDetail attempt = YouTubeVideoDetail();
+			    extract_caption_tracks(data, attempt);
+			    found = attempt.caption_base_languages.size();
+			    if (found) {
+				    detail.caption_base_languages = attempt.caption_base_languages;
+				    detail.caption_translation_languages = attempt.caption_translation_languages;
+			    }
+		    },
+		    [&](const std::string &error) { debug_error("[v-cap] " + error); });
+		old3ds_diag_write("captions " + detail.id + " list via " + player_clients[client].name + " : " +
+		                  std::to_string(found ? detail.caption_base_languages.size() : 0));
+		if (found) {
+			return true;
+		}
+	}
+	return false;
+}
+
+bool YouTubeVideoDetail::load_caption_tracks() {
+	return caption_base_languages.size() || load_caption_tracks_from_next_client(*this);
+}
+
+static const YouTubeVideoDetail::CaptionBaseLanguage *find_caption_track(const YouTubeVideoDetail &detail,
+                                                                         const std::string &id) {
+	for (auto &track : detail.caption_base_languages) {
+		if (track.id == id) {
+			return &track;
+		}
+	}
+	return NULL;
+}
+
+void YouTubeVideoDetail::choose_caption(const std::string &lang, bool translate, std::string &base_lang_id,
+                                        std::string &translation_lang_id) const {
+	base_lang_id = translation_lang_id = "";
+	// 1. the wanted language, preferably written by a person
+	for (bool is_auto : {false, true}) {
+		for (auto &track : caption_base_languages) {
+			if (track.is_auto == is_auto && same_language(track.lang, lang)) {
+				base_lang_id = track.id;
+				return;
+			}
+		}
+	}
+	// 2. the language that is spoken : the automatic captions tell which one it is
+	const CaptionBaseLanguage *chosen = NULL;
+	for (auto &track : caption_base_languages) {
+		if (track.is_auto) {
+			chosen = &track;
 			break;
 		}
 	}
-	if (base_lang_index == -1) {
-		debug_error("[caption] unknown base language");
-		return;
+	for (auto &track : caption_base_languages) {
+		if (!track.is_auto && (!chosen || same_language(track.lang, chosen->lang))) {
+			chosen = &track;
+			break;
+		}
 	}
+	if (chosen) {
+		base_lang_id = chosen->id;
+		if (translate && chosen->is_translatable) {
+			translation_lang_id = lang;
+		}
+	}
+}
 
-	int translation_lang_index = -1;
-	if (translation_lang_id != "") {
-		for (size_t i = 0; i < caption_translation_languages.size(); i++) {
-			if (caption_translation_languages[i].id == translation_lang_id) {
-				translation_lang_index = i;
-				break;
+void YouTubeVideoDetail::load_caption(const std::string &base_lang_id, const std::string &translation_lang_id) {
+	caption_error = "";
+	auto &result = caption_data[{base_lang_id, translation_lang_id}];
+	result.clear();
+
+	while (true) {
+		const CaptionBaseLanguage *track = find_caption_track(*this, base_lang_id);
+		if (track) {
+			// translating a language to itself returns damaged captions
+			std::string tlang = same_language(track->lang, translation_lang_id) ? "" : translation_lang_id;
+			std::map<std::string, std::string> headers = {{"User-Agent", player_clients[2].user_agent}};
+			if (metadata_from_android_vr && OAuth::is_authenticated()) {
+				headers["Authorization"] = "Bearer " + OAuth::get_access_token();
+			}
+			auto response =
+			    thread_network_session_list.perform(http_get_request(make_timed_text_url(track->base_url, tlang), headers));
+			if (!response.fail && response.status_code_is_success()) {
+				for (auto &piece : parse_timed_text(std::string(response.data.begin(), response.data.end()))) {
+					result.push_back({piece.start_time, piece.end_time, piece.content});
+				}
+			}
+			old3ds_diag_write("captions " + id + " " + base_lang_id + (tlang != "" ? "->" + tlang : "") + " : " +
+			                  (response.fail ? response.error : "http " + std::to_string(response.status_code)) + " " +
+			                  std::to_string(response.data.size()) + " bytes, " + std::to_string(result.size()) +
+			                  " lines");
+			if (result.size()) {
+				caption_error = "";
+				return;
+			}
+			caption_error = response.fail ? response.error : "HTTP " + std::to_string(response.status_code);
+			if (response.fail || response.status_code == 429) {
+				return; // another address would not help
 			}
 		}
-		if (translation_lang_index == -1) {
-			debug_error("[caption] unknown translation language");
+		if (!load_caption_tracks_from_next_client(*this)) {
 			return;
 		}
 	}
-
-	std::string url = caption_base_languages[base_lang_index].base_url;
-
-	if (translation_lang_id != "") {
-		url += "&tlang=" + translation_lang_id;
-	}
-
-	std::map<std::string, std::string> headers;
-	if (metadata_from_android_vr && OAuth::is_authenticated()) {
-		headers["Authorization"] = "Bearer " + OAuth::get_access_token();
-	}
-
-	auto raw_response = http_get(url, headers);
-	if (!raw_response.first) {
-		this->error = "[v-cap+] HTTP request failed";
-		return;
-	}
-
-	std::string xml_content = raw_response.second;
-	std::vector<YouTubeVideoDetail::CaptionPiece> cur_caption;
-
-	size_t pos = 0;
-	while ((pos = xml_content.find("<p ", pos)) != std::string::npos) {
-		size_t start_pos = xml_content.find("t=\"", pos);
-		if (start_pos == std::string::npos || start_pos > pos + 200) {
-			pos += 3;
-			continue;
-		}
-		start_pos += 3;
-		size_t start_end = xml_content.find("\"", start_pos);
-		std::string start_str = xml_content.substr(start_pos, start_end - start_pos);
-
-		size_t dur_pos = xml_content.find("d=\"", pos);
-		if (dur_pos == std::string::npos || dur_pos > pos + 200) {
-			pos += 3;
-			continue;
-		}
-		dur_pos += 3;
-		size_t dur_end = xml_content.find("\"", dur_pos);
-		std::string dur_str = xml_content.substr(dur_pos, dur_end - dur_pos);
-
-		size_t content_start = xml_content.find(">", pos) + 1;
-		size_t content_end = xml_content.find("</p>", content_start);
-		if (content_end == std::string::npos) {
-			pos += 3;
-			continue;
-		}
-
-		std::string p_content = xml_content.substr(content_start, content_end - content_start);
-		std::string combined_text;
-
-		size_t s_pos = 0;
-		while ((s_pos = p_content.find("<s ", s_pos)) != std::string::npos) {
-			size_t s_content_start = p_content.find(">", s_pos) + 1;
-			size_t s_content_end = p_content.find("</s>", s_content_start);
-			if (s_content_end == std::string::npos) {
-				break;
-			}
-
-			combined_text += p_content.substr(s_content_start, s_content_end - s_content_start);
-			s_pos = s_content_end;
-		}
-
-		const std::pair<std::string, std::string> entities[] = {
-		    {"&amp;", "&"}, {"&lt;", "<"}, {"&gt;", ">"}, {"&quot;", "\""}, {"&#39;", "'"}};
-		for (const auto &entity : entities) {
-			size_t entity_pos = 0;
-			while ((entity_pos = combined_text.find(entity.first, entity_pos)) != std::string::npos) {
-				combined_text.replace(entity_pos, entity.first.length(), entity.second);
-				entity_pos += entity.second.length();
-			}
-		}
-
-		if (!combined_text.empty()) {
-			YouTubeVideoDetail::CaptionPiece caption_piece;
-			caption_piece.start_time = std::stof(start_str) / 1000.0f;
-			caption_piece.end_time = caption_piece.start_time + std::stof(dur_str) / 1000.0f;
-			caption_piece.content = combined_text;
-			cur_caption.push_back(caption_piece);
-		}
-
-		pos = content_end;
-	}
-
-	caption_data[{base_lang_id, translation_lang_id}] = cur_caption;
 }

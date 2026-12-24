@@ -89,6 +89,8 @@ void load_settings() {
 	             std::max(COMMUNITY_IMAGE_SIZE_MIN, load_int("community_image_size", COMMUNITY_IMAGE_SIZE_DEFAULT)));
 	var_autoplay_level = std::min(2, std::max(0, load_int("autoplay_level", 2)));
 	var_loop_mode = std::min(2, std::max(0, load_int("loop_mode", 0)));
+	var_captions_on = load_int("captions_on", 1);
+	var_caption_translate = load_int("caption_translate", 1);
 	var_video_quality = std::min(480, std::max(0, load_int("video_quality", var_is_new3ds ? 360 : 144)));
 	if (!var_is_new3ds) {
 		var_video_quality = std::min(OLD3DS_MAX_VIDEO_QUALITY, var_video_quality);
@@ -144,6 +146,8 @@ void save_settings() {
 	add_int("autoplay_level", var_autoplay_level);
 	add_int("loop_mode", var_loop_mode);
 	add_int("video_quality", var_video_quality);
+	add_int("captions_on", var_captions_on);
+	add_int("caption_translate", var_caption_translate);
 	add_double("forward_buffer_ratio", var_forward_buffer_ratio);
 	add_int("history_enabled", var_history_enabled);
 	add_int("video_show_debug_info", var_video_show_debug_info);

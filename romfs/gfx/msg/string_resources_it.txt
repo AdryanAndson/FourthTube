@@ -47,6 +47,7 @@
 <CAPTION_TRANSLATION>Traduzione automatica</CAPTION_TRANSLATION>
 <SELECT_LANGUAGE>Seleziona lingua</SELECT_LANGUAGE>
 <NO_CAPTION>Senza sottotitoli</NO_CAPTION>
+<CAPTION_TRANSLATION_FAILED>Traduzione rifiutata da YouTube, mostro l'originale</CAPTION_TRANSLATION_FAILED>
 <DECODER_TYPE>Tipo di decodificatore</DECODER_TYPE>
 <HW_DECODER>HW Decoder</HW_DECODER>
 <MULTITHREAD_SLICE>Multithread(Slice)</MULTITHREAD_SLICE>

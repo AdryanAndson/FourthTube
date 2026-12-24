@@ -13,6 +13,8 @@ extern bool var_history_enabled;
 extern bool var_oauth_enabled;
 extern int var_autoplay_level;
 extern int var_loop_mode;
+extern int var_captions_on;
+extern int var_caption_translate;
 extern int var_3d_mode;
 extern int var_video_quality;
 extern bool var_show_fps;

@@ -1,5 +1,6 @@
 #include "headers.hpp"
 #include "system/old3ds_guard.hpp"
+#include "youtube_parser/caption.hpp"
 #include <vector>
 #include <numeric>
 #include <math.h>
@@ -30,6 +31,9 @@
 #define MAX_THUMBNAIL_LOAD_REQUEST 12
 #define MAX_COMMENT_ICON_LOAD_REQUEST 18
 #define MAX_RETRY_CNT 2 // 3 trials as a total
+
+#define CAPTION_LIST_MAX_OLD3DS 400
+#define CAPTION_MIN_FREE_HEAP (4 * 1000 * 1000)
 
 #define TAB_GENERAL 0
 #define TAB_COMMENTS 1
@@ -200,6 +204,7 @@ static void load_more_comments(void *);
 static void load_more_suggestions(void *);
 static void load_more_replies(void *);
 static void load_caption(void *);
+static void load_caption_auto(void *);
 
 static void decode_thread(void *arg);
 static void convert_thread(void *arg);
@@ -930,6 +935,116 @@ debug_info_view =
 	    return result;
     }
 
+    // The language that the user reads
+    static std::string caption_language() {
+	    return var_lang == "br" ? "pt" : var_lang;
+    }
+    static std::string selected_base_lang;
+    static std::string selected_translation_lang;
+    static std::string caption_video_id; // the video that the caption overlay belongs to
+
+    // the views to select the languages with; uses selected_base_lang and selected_translation_lang
+    static std::vector<View *> make_caption_selector(const YouTubeVideoDetail &info) {
+		    int exit_button_height = DEFAULT_FONT_INTERVAL * 1.5;
+		    View *exit_button_view =
+		        (new HorizontalListView(0, 0, exit_button_height))
+		            ->set_views({(new EmptyView(0, 0, 320 - 100, exit_button_height))
+		                             ->set_get_background_color([](const View &) { return DEFAULT_BACK_COLOR; }),
+		                         (new TextView(0, 0, 100, exit_button_height))
+		                             ->set_text((std::function<std::string()>)[]() { 
+			                                 return is_async_task_running(load_caption) ? LOCALIZED(LOADING) : LOCALIZED(OK);
+		                                  })
+		                             ->set_x_alignment(TextView::XAlign::CENTER)
+		                             ->set_text_offset(0, -2.0)
+		                             ->set_background_color(COLOR_GRAY(0x80))
+		                             ->set_on_view_released(
+		                                 [](View &view) {
+			                                 if (selected_base_lang != "" && !is_async_task_running(load_caption)) {
+				                                 queue_async_task(load_caption, NULL);
+			                                 }
+		                                 })})
+		            ->set_draw_order({1, 0});
+
+		    int language_selector_height = CONTENT_Y_HIGH - exit_button_view->get_height();
+		    // base languages
+		    VerticalListView *caption_left_view = new VerticalListView(0, 0, 160);
+		    caption_left_view->views.push_back(
+		        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL * 1.2))
+		            ->set_text((std::function<std::string()>)[]() { return LOCALIZED(CAPTION_BASE_LANGUAGES); })
+		            ->set_get_background_color([](const View &) { return DEFAULT_BACK_COLOR; }));
+		    caption_left_view->views.push_back((new RuleView(0, 0, 160, 3))->set_get_background_color([](const View &) {
+			    return DEFAULT_BACK_COLOR;
+		    }));
+		    ScrollView *base_languages_selector_view =
+		        new ScrollView(0, 0, 160, language_selector_height - caption_left_view->get_height());
+		    for (size_t i = 0; i < info.caption_base_languages.size(); i++) {
+			    auto &cur_lang = info.caption_base_languages[i];
+			    base_languages_selector_view->views.push_back(
+			        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL))
+			            ->set_text(cur_lang.name)
+			            ->set_text_offset(0.0, -1.0)
+			            ->set_get_background_color([cur_lang](const View &view) -> u32 {
+				            if (cur_lang.id == selected_base_lang) {
+					            return COLOR_GRAY(0x80);
+				            } else {
+					            return theme_lerp_color(g_theme.background, g_theme.background_pressed,
+					                                    std::min(1.0, 0.15 * view.view_holding_time));
+				            }
+			            })
+			            ->set_on_view_released([cur_lang](View &view) { selected_base_lang = cur_lang.id; }));
+		    }
+		    if (info.caption_base_languages.empty()) {
+			    base_languages_selector_view->views.push_back(
+			        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL))->set_text((std::function<std::string()>)[]() {
+				        return LOCALIZED(NO_CAPTION);
+			        }));
+		    }
+		    caption_left_view->views.push_back(base_languages_selector_view);
+		    caption_left_view->set_draw_order({2, 0, 1});
+
+		    // translation languages
+		    VerticalListView *caption_right_view = new VerticalListView(0, 0, 160);
+		    ScrollView *translation_languages_selector_view = new ScrollView(0, 0, 160, 0); // dummy height
+		caption_right_view->views.push_back(
+		    (new SelectorView(0, 0, 160, DEFAULT_FONT_INTERVAL * 2.5, false))
+		        ->set_texts({(std::function<std::string()>)[]() { return LOCALIZED(OFF);
+	    }
+	    , (std::function<std::string()>)[]() { return LOCALIZED(ON); }
+    },
+		                    selected_translation_lang != "")
+		        ->set_title([](const SelectorView &) {
+	return LOCALIZED(CAPTION_TRANSLATION); })
+		        ->set_on_change([translation_languages_selector_view](const SelectorView &view) {
+	translation_languages_selector_view->set_is_visible(view.selected_button)->set_is_touchable(view.selected_button);
+	selected_translation_lang = view.selected_button ? caption_language() : "";
+		        })
+		        ->set_get_background_color([](const View &) {
+	return DEFAULT_BACK_COLOR; }));
+    translation_languages_selector_view->set_height(language_selector_height - caption_right_view->get_height());
+    for (size_t i = 0; i < info.caption_translation_languages.size(); i++) {
+	    auto &cur_lang = info.caption_translation_languages[i];
+	    TextView *cur_option_view =
+	        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL))->set_text(cur_lang.name)->set_text_offset(0.0, -1.0);
+	    cur_option_view->set_get_background_color([cur_lang](const View &view) -> u32 {
+		    if (cur_lang.id == selected_translation_lang) {
+			    return COLOR_GRAY(0x80);
+		    } else {
+			    return theme_lerp_color(g_theme.background, g_theme.background_pressed,
+			                            std::min(1.0, 0.15 * view.view_holding_time));
+		    }
+	    });
+	    cur_option_view->set_on_view_released([cur_lang](View &view) { selected_translation_lang = cur_lang.id; });
+	    translation_languages_selector_view->views.push_back(cur_option_view);
+    }
+    translation_languages_selector_view->set_is_visible(selected_translation_lang != "")
+        ->set_is_touchable(selected_translation_lang != "");
+    caption_right_view->views.push_back(translation_languages_selector_view);
+    caption_right_view->set_draw_order({1, 0});
+
+    return {exit_button_view, (new HorizontalListView(0, 0, CONTENT_Y_HIGH - exit_button_view->get_height()))
+                                  ->set_views({caption_left_view, caption_right_view})};
+    }
+
     // arg :
     //   cur_playing_url : only update the data for the player
     //   cur_displaying_url : only update the displayed data
@@ -1232,96 +1347,9 @@ debug_info_view =
 		    }
 
 		    // prepare captions view
-		    static std::string selected_base_lang = "";
-		    static std::string selected_translation_lang = "";
-		    static std::pair<std::string *, std::string *> load_caption_arg = {&selected_base_lang,
-		                                                                       &selected_translation_lang};
-
-		    selected_base_lang =
-		        tmp_video_info.caption_base_languages.size() ? tmp_video_info.caption_base_languages[0].id : "";
-		    selected_translation_lang = "";
-
-		    int exit_button_height = DEFAULT_FONT_INTERVAL * 1.5;
-		    View *exit_button_view =
-		        (new HorizontalListView(0, 0, exit_button_height))
-		            ->set_views({(new EmptyView(0, 0, 320 - 100, exit_button_height))
-		                             ->set_get_background_color([](const View &) { return DEFAULT_BACK_COLOR; }),
-		                         (new TextView(0, 0, 100, exit_button_height))
-		                             ->set_text((std::function<std::string()>)[]() { return LOCALIZED(OK); })
-		                             ->set_x_alignment(TextView::XAlign::CENTER)
-		                             ->set_text_offset(0, -2.0)
-		                             ->set_background_color(COLOR_GRAY(0x80))
-		                             ->set_on_view_released(
-		                                 [](View &view) { queue_async_task(load_caption, &load_caption_arg); })})
-		            ->set_draw_order({1, 0});
-
-		    int language_selector_height = CONTENT_Y_HIGH - exit_button_view->get_height();
-		    // base languages
-		    VerticalListView *caption_left_view = new VerticalListView(0, 0, 160);
-		    caption_left_view->views.push_back(
-		        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL * 1.2))
-		            ->set_text((std::function<std::string()>)[]() { return LOCALIZED(CAPTION_BASE_LANGUAGES); })
-		            ->set_get_background_color([](const View &) { return DEFAULT_BACK_COLOR; }));
-		    caption_left_view->views.push_back((new RuleView(0, 0, 160, 3))->set_get_background_color([](const View &) {
-			    return DEFAULT_BACK_COLOR;
-		    }));
-		    ScrollView *base_languages_selector_view =
-		        new ScrollView(0, 0, 160, language_selector_height - caption_left_view->get_height());
-		    for (size_t i = 0; i < tmp_video_info.caption_base_languages.size(); i++) {
-			    auto &cur_lang = tmp_video_info.caption_base_languages[i];
-			    base_languages_selector_view->views.push_back(
-			        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL))
-			            ->set_text(cur_lang.name)
-			            ->set_text_offset(0.0, -1.0)
-			            ->set_get_background_color([cur_lang](const View &view) -> u32 {
-				            if (cur_lang.id == selected_base_lang) {
-					            return COLOR_GRAY(0x80);
-				            } else {
-					            return theme_lerp_color(g_theme.background, g_theme.background_pressed,
-					                                    std::min(1.0, 0.15 * view.view_holding_time));
-				            }
-			            })
-			            ->set_on_view_released([cur_lang](View &view) { selected_base_lang = cur_lang.id; }));
-		    }
-		    caption_left_view->views.push_back(base_languages_selector_view);
-		    caption_left_view->set_draw_order({2, 0, 1});
-
-		    // translation languages
-		    VerticalListView *caption_right_view = new VerticalListView(0, 0, 160);
-		    ScrollView *translation_languages_selector_view = new ScrollView(0, 0, 160, 0); // dummy height
-		caption_right_view->views.push_back(
-		    (new SelectorView(0, 0, 160, DEFAULT_FONT_INTERVAL * 2.5, false))
-		        ->set_texts({(std::function<std::string()>)[]() { return LOCALIZED(OFF);
-	    }
-	    , (std::function<std::string()>)[]() { return LOCALIZED(ON); }
-    },
-		                    0)
-		        ->set_title([](const SelectorView &) {
-	return LOCALIZED(CAPTION_TRANSLATION); })
-		        ->set_on_change([translation_languages_selector_view](const SelectorView &view) {
-	translation_languages_selector_view->set_is_visible(view.selected_button)->set_is_touchable(view.selected_button);
-		        })
-		        ->set_get_background_color([](const View &) {
-	return DEFAULT_BACK_COLOR; }));
-    translation_languages_selector_view->set_height(language_selector_height - caption_right_view->get_height());
-    for (size_t i = 0; i < tmp_video_info.caption_translation_languages.size(); i++) {
-	    auto &cur_lang = tmp_video_info.caption_translation_languages[i];
-	    TextView *cur_option_view =
-	        (new TextView(0, 0, 160, DEFAULT_FONT_INTERVAL))->set_text(cur_lang.name)->set_text_offset(0.0, -1.0);
-	    cur_option_view->set_get_background_color([cur_lang](const View &view) -> u32 {
-		    if (cur_lang.id == selected_translation_lang) {
-			    return COLOR_GRAY(0x80);
-		    } else {
-			    return theme_lerp_color(g_theme.background, g_theme.background_pressed,
-			                            std::min(1.0, 0.15 * view.view_holding_time));
-		    }
-	    });
-	    cur_option_view->set_on_view_released([cur_lang](View &view) { selected_translation_lang = cur_lang.id; });
-	    translation_languages_selector_view->views.push_back(cur_option_view);
-    }
-    translation_languages_selector_view->set_is_visible(false)->set_is_touchable(false);
-    caption_right_view->views.push_back(translation_languages_selector_view);
-    caption_right_view->set_draw_order({1, 0});
+		    tmp_video_info.choose_caption(caption_language(), var_caption_translate, selected_base_lang,
+		                                  selected_translation_lang);
+		    std::vector<View *> new_caption_selector_views = make_caption_selector(tmp_video_info);
 
     // prepare playlist view
     double playlist_view_scroll = playlist_list_view->get_offset(); // this call should not need mutex locking
@@ -1410,10 +1438,9 @@ debug_info_view =
 
     caption_main_view->recursive_delete_subviews();
     caption_overlay_view->set_caption_data({});
+    caption_video_id = "";
     caption_language_select_view->recursive_delete_subviews();
-    caption_language_select_view->set_views(
-        {exit_button_view, (new HorizontalListView(0, 0, CONTENT_Y_HIGH - exit_button_view->get_height()))
-                               ->set_views({caption_left_view, caption_right_view})});
+    caption_language_select_view->set_views(new_caption_selector_views);
     caption_language_select_view->set_draw_order({1, 0});
     captions_tab_view->set_subview(caption_language_select_view);
 
@@ -1566,6 +1593,12 @@ debug_info_view =
     }
     small_resource_lock.unlock();
     }
+    // the video starts first, its captions come when they are ready
+    if (var_captions_on && cur_video_info.id != "" && cur_video_info.id == playing_video_info.id &&
+        caption_video_id != cur_video_info.id && cur_video_info.is_playable() && !cur_video_info.is_livestream) {
+	    remove_all_async_tasks_with_type(load_caption_auto);
+	    queue_async_task(load_caption_auto, NULL);
+    }
     }
     static void load_more_suggestions(void *arg_) {
 	    YouTubeVideoDetail *arg = (YouTubeVideoDetail *)arg_;
@@ -1694,15 +1727,78 @@ debug_info_view =
 	    small_resource_lock.unlock();
 	    var_need_refresh = true;
     }
-    static void load_caption(void *arg_) {
-	    auto *arg = (std::pair<std::string *, std::string *> *)arg_;
-	    auto &base_lang_id = *arg->first;
-	    auto &translation_lang_id = *arg->second;
+    static void load_caption_auto(void *) {
+	    // keep the memory for the video if it is running out
+	    if (!var_is_new3ds && old3ds_free_heap() < CAPTION_MIN_FREE_HEAP) {
+		    old3ds_diag_write("captions skipped : low memory");
+		    return;
+	    }
+	    if (cur_video_info.caption_base_languages.empty()) {
+		    add_cpu_limit(ADDITIONAL_CPU_LIMIT);
+		    auto new_result = cur_video_info;
+		    bool found = new_result.load_caption_tracks();
+		    remove_cpu_limit(ADDITIONAL_CPU_LIMIT);
+
+		    std::string base_lang, translation_lang;
+		    new_result.choose_caption(caption_language(), var_caption_translate, base_lang, translation_lang);
+
+		    small_resource_lock.lock();
+		    if (!vid_already_init) {
+			    small_resource_lock.unlock();
+			    return;
+		    }
+		    cur_video_info = new_result;
+		    video_info_cache[cur_video_info.url] = new_result;
+		    if (found) {
+			    selected_base_lang = base_lang;
+			    selected_translation_lang = translation_lang;
+			    auto views = make_caption_selector(new_result);
+			    caption_language_select_view->recursive_delete_subviews();
+			    caption_language_select_view->set_views(views);
+			    caption_language_select_view->set_draw_order({1, 0});
+		    }
+		    var_need_refresh = true;
+		    small_resource_lock.unlock();
+	    }
+	    if (selected_base_lang != "") {
+		    static bool automatic = true;
+		    load_caption(&automatic);
+	    }
+    }
+    // arg : NULL if the user asked for it
+    static void load_caption(void *arg) {
+	    bool automatic = arg;
+	    small_resource_lock.lock();
+	    std::string base_lang_id = selected_base_lang;
+	    std::string translation_lang_id = selected_translation_lang;
+	    small_resource_lock.unlock();
 
 	    add_cpu_limit(ADDITIONAL_CPU_LIMIT);
 	    auto new_result = cur_video_info;
 	    new_result.load_caption(base_lang_id, translation_lang_id);
+	    bool translation_failed = false;
+	    if (translation_lang_id != "" && new_result.caption_data[{base_lang_id, translation_lang_id}].empty()) {
+		    // YouTube often refuses to translate : the original is better than nothing
+		    translation_failed = true;
+		    translation_lang_id = "";
+		    new_result.load_caption(base_lang_id, translation_lang_id);
+	    }
 	    remove_cpu_limit(ADDITIONAL_CPU_LIMIT);
+
+	    const auto &pieces = new_result.caption_data[{base_lang_id, translation_lang_id}];
+	    if (automatic && pieces.empty()) {
+		    return; // leave the language selection open
+	    }
+	    if (!automatic) {
+		    var_captions_on = true;
+		    for (auto &track : new_result.caption_base_languages) {
+			    // reading captions in one's own language says nothing about translations
+			    if (track.id == base_lang_id && !same_language(track.lang, caption_language())) {
+				    var_caption_translate = selected_translation_lang != "";
+			    }
+		    }
+		    misc_tasks_request(TASK_SAVE_SETTINGS);
+	    }
 
 	    std::vector<View *> caption_main_views;
 
@@ -1718,6 +1814,8 @@ debug_info_view =
 	                                     1)
 	                         ->set_on_change([](const SelectorView &view) {
 	caption_overlay_view->set_is_visible(view.selected_button);
+	var_captions_on = view.selected_button;
+	misc_tasks_request(TASK_SAVE_SETTINGS);
 	                         }),
 	                     (new TextView(0, 0, top_button_width, top_button_height))
 	                         ->set_text((std::function<std::string()>)[]() {
@@ -1729,13 +1827,26 @@ debug_info_view =
 	captions_tab_view->set_subview(caption_language_select_view); })
 	                         ->set_background_color(COLOR_GRAY(0x80))
     }));
-    if (!new_result.caption_data[{base_lang_id, translation_lang_id}].size()) {
+    if (pieces.empty()) {
+	    std::string reason = new_result.caption_error;
 	    caption_main_views.push_back(
 	        (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL))
-	            ->set_text((std::function<std::string()>)[]() { return LOCALIZED(NO_CAPTION); })
+	            ->set_text((std::function<std::string()>)[reason]() {
+		            return LOCALIZED(NO_CAPTION) + (reason != "" ? " (" + reason + ")" : "");
+	            })
+	            ->set_x_alignment(TextView::XAlign::CENTER));
+    } else if (translation_failed) {
+	    caption_main_views.push_back(
+	        (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL))
+	            ->set_text((std::function<std::string()>)[]() { return LOCALIZED(CAPTION_TRANSLATION_FAILED); })
 	            ->set_x_alignment(TextView::XAlign::CENTER));
     }
-    for (const auto &caption_piece : new_result.caption_data[{base_lang_id, translation_lang_id}]) {
+    size_t row_num = 0;
+    for (const auto &caption_piece : pieces) {
+	    // the list is only for reading ahead and costs much more memory than the captions on the video
+	    if (!var_is_new3ds && row_num++ >= CAPTION_LIST_MAX_OLD3DS) {
+		    break;
+	    }
 	    const auto &cur_content = caption_piece.content;
 
 	    if (!cur_content.size() || cur_content == "\n") {
@@ -1783,13 +1894,19 @@ debug_info_view =
     // caption overlay
     CaptionOverlayView *new_caption_overlay_view =
         (new CaptionOverlayView(0, 0, 400, 240))
-            ->set_caption_data(new_result.caption_data[{base_lang_id, translation_lang_id}]);
+            ->set_caption_data(pieces);
 
     small_resource_lock.lock();
     if (!vid_already_init) { // app shut down while loading
 	    small_resource_lock.unlock();
+	    for (auto view : caption_main_views) {
+		    view->recursive_delete_subviews();
+		    delete view;
+	    }
+	    delete new_caption_overlay_view;
 	    return;
     }
+    caption_video_id = new_result.id;
     caption_main_view->recursive_delete_subviews();
     caption_main_view->reset();
     caption_main_view->set_views(caption_main_views);
@@ -1798,6 +1915,7 @@ debug_info_view =
     delete caption_overlay_view;
     caption_overlay_view = new_caption_overlay_view;
     caption_overlay_view->set_is_visible(true);
+    var_need_refresh = true;
 
     small_resource_lock.unlock();
     }
@@ -1821,6 +1939,8 @@ debug_info_view =
 	    remove_all_async_tasks_with_type(load_video_page);
 	    remove_all_async_tasks_with_type(load_more_suggestions);
 	    remove_all_async_tasks_with_type(load_more_comments);
+	    remove_all_async_tasks_with_type(load_caption);
+	    remove_all_async_tasks_with_type(load_caption_auto);
 
 	    if (force_load) {
 		    video_info_cache.erase(url);
@@ -2110,8 +2230,14 @@ debug_info_view =
 		    }
 		    Draw_texture(img, vid_x, vid_y, vid_tex_width[texture_index] * vid_zoom,
 		                 vid_tex_height[texture_index] * vid_zoom);
-		    caption_overlay_view->cur_timestamp = vid_current_pos;
-		    caption_overlay_view->draw();
+		    // the captions are replaced from another thread
+		    small_resource_lock.lock();
+		    // another video may be open on the bottom screen
+		    if (caption_overlay_view && caption_video_id == playing_video_info.id) {
+			    caption_overlay_view->cur_timestamp = vid_current_pos;
+			    caption_overlay_view->draw();
+		    }
+		    small_resource_lock.unlock();
 	    } else {
 		    bool music = vid_play_request && audio_only_mode;
 		    Pixel_scene(idle_scene, music, owl_frame);
