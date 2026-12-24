@@ -156,3 +156,17 @@
 <LITE_NO_COMMENTS>Comments are off (lite mode)</LITE_NO_COMMENTS>
 <FAVORITES>Favorites</FAVORITES>
 <NO_FAVORITES>Tap the star of a video to keep it here</NO_FAVORITES>
+<QUEUE>Queue</QUEUE>
+<QUEUE_ADD>Add to queue</QUEUE_ADD>
+<QUEUE_ADDED>Added to queue</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Already in the queue</QUEUE_ALREADY_IN>
+<QUEUE_FULL>The queue is full</QUEUE_FULL>
+<QUEUE_REMOVE>Remove from queue</QUEUE_REMOVE>
+<QUEUE_EMPTY>Hold a video to put it here</QUEUE_EMPTY>
+<RECENT_SEARCHES>Recent searches</RECENT_SEARCHES>
+<SLEEP_TIMER>Sleep timer</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Stopped by the sleep timer</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Next video</NEXT_VIDEO>
+<NO_NEXT_VIDEO>There is no next video</NO_NEXT_VIDEO>
+<CONTROLS>Controls</CONTROLS>
+<CONTROLS_LIST>A : pause or resume\nLeft / Right : seek 10 s\nL / R : change tab\nY : captions on or off\nSTART : next video\nX + B : stop the video\nSELECT + START : turn the screens off\nHold a video : add it to the queue</CONTROLS_LIST>

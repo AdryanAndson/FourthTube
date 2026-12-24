@@ -84,6 +84,7 @@ void old3ds_guard_tick() {
 		old3ds_diag_write(memory_status());
 	}
 	video_guard_save_position();
+	video_sleep_timer_tick();
 	if (var_is_new3ds) {
 		return;
 	}

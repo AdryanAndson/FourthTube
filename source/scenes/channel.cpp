@@ -10,6 +10,7 @@
 #include "scenes/home.hpp"
 #include "youtube_parser/parser.hpp"
 #include "ui/overlay.hpp"
+#include "ui/queue_ui.hpp"
 #include "ui/colors.hpp"
 #include "ui/ui.hpp"
 #include "network_decoder/thumbnail_loader.hpp"
@@ -286,32 +287,32 @@ void Channel_init(void) {
     void Channel_suspend(void) { thread_suspend = true; }
 
     View *video2view(const YouTubeVideoSuccinct &video) {
-	    return (new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
+	    return make_queueable((new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
 	        ->set_title_lines(truncate_str(video.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5))
 	        ->set_thumbnail_url(video.thumbnail_url)
 	        ->set_auxiliary_lines({video.publish_date, video.views_str})
 	        ->set_bottom_right_overlay(video.duration_text)
 	        ->set_get_background_color(View::STANDARD_BACKGROUND)
-	        ->set_on_view_released([video](View &) { clicked_url = video.url; });
+	        ->set_on_view_released([video](View &) { clicked_url = video.url; }), video);
     }
     View *stream2view(const YouTubeVideoSuccinct &stream) {
-	    return (new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
+	    return make_queueable((new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
 	        ->set_title_lines(truncate_str(stream.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5))
 	        ->set_thumbnail_url(stream.thumbnail_url)
 	        ->set_auxiliary_lines({stream.publish_date, stream.views_str})
 	        ->set_bottom_right_overlay(stream.duration_text)
 	        ->set_get_background_color(View::STANDARD_BACKGROUND)
-	        ->set_on_view_released([stream](View &) { clicked_url = stream.url; });
+	        ->set_on_view_released([stream](View &) { clicked_url = stream.url; }), stream);
     }
 
     View *shorts2view(const YouTubeVideoSuccinct &shorts) {
-	    return (new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
+	    return make_queueable((new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))
 	        ->set_title_lines(truncate_str(shorts.title, VIDEO_LIST_TEXT_WIDTH, 2, 0.5, 0.5))
 	        ->set_thumbnail_url(shorts.thumbnail_url)
 	        ->set_auxiliary_lines({shorts.publish_date, shorts.views_str})
 	        ->set_bottom_right_overlay("")
 	        ->set_get_background_color(View::STANDARD_BACKGROUND)
-	        ->set_on_view_released([shorts](View &) { clicked_url = shorts.url; });
+	        ->set_on_view_released([shorts](View &) { clicked_url = shorts.url; }), shorts);
     }
     View *playlist2view(const YouTubePlaylistSuccinct &playlist) {
 	    return (new SuccinctVideoView(0, 0, 320, VIDEO_LIST_THUMBNAIL_HEIGHT))

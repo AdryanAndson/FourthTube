@@ -160,3 +160,17 @@
 <LITE_NO_COMMENTS>Kommentare aus (leichter Modus)</LITE_NO_COMMENTS>
 <FAVORITES>Favoriten</FAVORITES>
 <NO_FAVORITES>Tippe auf den Stern eines Videos</NO_FAVORITES>
+<QUEUE>Warteliste</QUEUE>
+<QUEUE_ADD>Zur Warteliste</QUEUE_ADD>
+<QUEUE_ADDED>Zur Warteliste hinzugefügt</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Schon in der Warteliste</QUEUE_ALREADY_IN>
+<QUEUE_FULL>Die Warteliste ist voll</QUEUE_FULL>
+<QUEUE_REMOVE>Aus der Warteliste entfernen</QUEUE_REMOVE>
+<QUEUE_EMPTY>Halte ein Video gedrückt, um es hier abzulegen</QUEUE_EMPTY>
+<RECENT_SEARCHES>Letzte Suchen</RECENT_SEARCHES>
+<SLEEP_TIMER>Sleep-Timer</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Vom Sleep-Timer gestoppt</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Nächstes Video</NEXT_VIDEO>
+<NO_NEXT_VIDEO>Kein nächstes Video</NO_NEXT_VIDEO>
+<CONTROLS>Steuerung</CONTROLS>
+<CONTROLS_LIST>A : Pause oder weiter\nLinks / Rechts : 10 s springen\nL / R : Tab wechseln\nY : Untertitel an oder aus\nSTART : nächstes Video\nX + B : Video stoppen\nSELECT + START : Bildschirme aus\nVideo gedrückt halten : zur Warteliste</CONTROLS_LIST>

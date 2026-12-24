@@ -1,6 +1,7 @@
 #include "headers.hpp"
 #include "system/old3ds_guard.hpp"
 #include "youtube_parser/caption.hpp"
+#include "ui/queue_ui.hpp"
 #include <vector>
 #include <numeric>
 #include <math.h>
@@ -163,6 +164,11 @@ ScrollView *caption_main_view;
 VerticalListView *caption_language_select_view;
 ViewReferenceView *captions_tab_view = new ViewReferenceView();
 CaptionOverlayView *caption_overlay_view;
+SelectorView *caption_switch_view = NULL; // on/off in the captions tab, NULL if it is not there
+SelectorView *sleep_timer_view = NULL;
+static const int SLEEP_TIMER_MINUTES[] = {0, 15, 30, 60};
+u64 sleep_timer_end = 0; // osGetTime(), 0 : off
+std::pair<std::string, std::string> followed_urls; // the page changed from .first to .second by itself
 
 // list tab
 constexpr int PLAYLIST_TOP_HEIGHT = 30;
@@ -205,6 +211,7 @@ static void load_more_suggestions(void *);
 static void load_more_replies(void *);
 static void load_caption(void *);
 static void load_caption_auto(void *);
+static bool play_next_wo_lock(bool automatic);
 
 static void decode_thread(void *arg);
 static void convert_thread(void *arg);
@@ -387,6 +394,23 @@ debug_info_view =
 		misc_tasks_request(TASK_SAVE_SETTINGS);
 	}
 											  }),
+	             sleep_timer_view = (new SelectorView(0, 0, 320, 35, false))
+	                                    ->set_texts({(std::function<std::string()>)[]() { return LOCALIZED(OFF); },
+	                                                 (std::function<std::string()>)[]() { return "15 min"; },
+	                                                 (std::function<std::string()>)[]() { return "30 min"; },
+	                                                 (std::function<std::string()>)[]() { return "60 min"; }},
+	                                                0)
+	                                    ->set_title([](const SelectorView &) {
+		                                    s64 left = (s64)sleep_timer_end - (s64)osGetTime();
+		                                    return LOCALIZED(SLEEP_TIMER) +
+		                                           (sleep_timer_end && left > 0
+		                                                ? " : " + std::to_string((int)(left / 60000) + 1) + " min"
+		                                                : "");
+	                                    })
+	                                    ->set_on_change([](const SelectorView &view) {
+		                                    int minutes = SLEEP_TIMER_MINUTES[view.selected_button];
+		                                    sleep_timer_end = minutes ? osGetTime() + (u64)minutes * 60 * 1000 : 0;
+	                                    }),
 	             video_loop_view = (new SelectorView(0, 0, 320, 35, true))
 	                                   ->set_texts({(std::function<std::string()>)[]() { return LOCALIZED(OFF); },
 	                                                (std::function<std::string()>)[]() {
@@ -702,6 +726,7 @@ debug_info_view =
 
 	    caption_language_select_view->recursive_delete_subviews();
 	    delete caption_language_select_view;
+	    caption_switch_view = NULL;
 	    caption_main_view->recursive_delete_subviews();
 	    delete caption_main_view;
 	    delete caption_overlay_view;
@@ -713,6 +738,7 @@ debug_info_view =
 	    playback_tab_view->recursive_delete_subviews();
 	    delete playback_tab_view;
 	    playback_tab_view = NULL;
+	    sleep_timer_view = NULL;
 	    debug_info_view = NULL;
 	    download_progress_view = NULL;
 
@@ -822,6 +848,9 @@ debug_info_view =
 	    cur_view->set_get_background_color(View::STANDARD_BACKGROUND);
 	    cur_view->set_on_view_released([item](View &view) { suggestion_clicked_url = item.get_url(); });
 	    cur_view->set_is_playlist(item.type == YouTubeSuccinctItem::PLAYLIST);
+	    if (item.type == YouTubeSuccinctItem::VIDEO) {
+		    make_queueable(cur_view, item.video);
+	    }
 
 	    return cur_view;
     }
@@ -942,6 +971,7 @@ debug_info_view =
     static std::string selected_base_lang;
     static std::string selected_translation_lang;
     static std::string caption_video_id; // the video that the caption overlay belongs to
+    static std::string caption_tried_id; // the last video whose captions were loaded without its page
 
     // the views to select the languages with; uses selected_base_lang and selected_translation_lang
     static std::vector<View *> make_caption_selector(const YouTubeVideoDetail &info) {
@@ -1235,7 +1265,7 @@ debug_info_view =
 				    main_tab_views.insert(main_tab_views.end(), add_views.begin(), add_views.end());
 			    }
 			    {
-				    TextView *play_button = (new TextView(0, 0, 134, 20));
+				    TextView *play_button = (new TextView(0, 0, 114, 20));
 				    play_button
 				        ->set_text((std::function<std::string()>)[]() {
 					        return cur_video_info.id == playing_video_info.id ? LOCALIZED(PLAYING) : LOCALIZED(PLAY);
@@ -1279,7 +1309,13 @@ debug_info_view =
 					        misc_tasks_request(TASK_SAVE_HISTORY);
 					        var_need_refresh = true;
 				        });
-				    TextView *reload_button = (new TextView(0, 0, 134, 20));
+				    TextView *queue_button = (new TextView(0, 0, 36, 20));
+				    queue_button->set_get_icon([]() { return PixelIcon::QUEUE; })
+				        ->set_x_alignment(TextView::XAlign::CENTER)
+				        ->set_get_text_color([]() { return LIGHT3_BACK_COLOR; })
+				        ->set_get_background_color(View::STANDARD_BACKGROUND)
+				        ->set_on_view_released([favorite_video](View &) { add_to_queue_with_toast(favorite_video); });
+				    TextView *reload_button = (new TextView(0, 0, 114, 20));
 				    reload_button->set_text((std::function<std::string()>)[]() { return LOCALIZED(RELOAD); })
 				        ->set_x_alignment(TextView::XAlign::CENTER)
 				        ->set_get_background_color(View::STANDARD_BACKGROUND)
@@ -1294,6 +1330,7 @@ debug_info_view =
 				        (new HorizontalListView(0, 0, 20))
 				            ->set_views({(new EmptyView(0, 0, SMALL_MARGIN, 20)), play_button,
 				                         (new EmptyView(0, 0, SMALL_MARGIN, 20)), reload_button,
+				                         (new EmptyView(0, 0, SMALL_MARGIN, 20)), queue_button,
 				                         (new EmptyView(0, 0, SMALL_MARGIN, 20)), favorite_button}));
 				    main_tab_views.push_back(
 				        (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; }));
@@ -1436,9 +1473,12 @@ debug_info_view =
     comment_tab_view->reset();
     update_comment_bottom_view();
 
-    caption_main_view->recursive_delete_subviews();
-    caption_overlay_view->set_caption_data({});
-    caption_video_id = "";
+    caption_switch_view = NULL;
+	    caption_main_view->recursive_delete_subviews();
+    if (caption_video_id != playing_video_info.id) { // the playing video keeps its captions while browsing
+	    caption_overlay_view->set_caption_data({});
+	    caption_video_id = "";
+    }
     caption_language_select_view->recursive_delete_subviews();
     caption_language_select_view->set_views(new_caption_selector_views);
     caption_language_select_view->set_draw_order({1, 0});
@@ -1466,6 +1506,9 @@ debug_info_view =
 	    }
 	    playing_video_info = tmp_video_info;
 	    video_info_cache[url] = tmp_video_info;
+	    if (queue_remove(tmp_video_info.id)) {
+		    misc_tasks_request(TASK_SAVE_HISTORY);
+	    }
 
 	    vid_change_video_request = true;
 	    if (network_decoder.ready) {
@@ -1594,8 +1637,10 @@ debug_info_view =
     small_resource_lock.unlock();
     }
     // the video starts first, its captions come when they are ready
-    if (var_captions_on && cur_video_info.id != "" && cur_video_info.id == playing_video_info.id &&
-        caption_video_id != cur_video_info.id && cur_video_info.is_playable() && !cur_video_info.is_livestream) {
+    if (var_captions_on && playing_video_info.id != "" && playing_video_info.is_playable() &&
+        !playing_video_info.is_livestream &&
+        ((caption_video_id != playing_video_info.id && caption_tried_id != playing_video_info.id) ||
+         (is_to_display && cur_video_info.id == playing_video_info.id))) {
 	    remove_all_async_tasks_with_type(load_caption_auto);
 	    queue_async_task(load_caption_auto, NULL);
     }
@@ -1727,10 +1772,47 @@ debug_info_view =
 	    small_resource_lock.unlock();
 	    var_need_refresh = true;
     }
+    // for the video that is playing while the page of another one is open : only the top screen changes
+    static void load_playing_caption() {
+	    small_resource_lock.lock();
+	    auto info = playing_video_info;
+	    caption_tried_id = info.id;
+	    small_resource_lock.unlock();
+
+	    add_cpu_limit(ADDITIONAL_CPU_LIMIT);
+	    std::string base_lang, translation_lang;
+	    if (info.load_caption_tracks()) {
+		    info.choose_caption(caption_language(), var_caption_translate, base_lang, translation_lang);
+		    info.load_caption(base_lang, translation_lang);
+		    if (translation_lang != "" && info.caption_data[{base_lang, translation_lang}].empty()) {
+			    translation_lang = "";
+			    info.load_caption(base_lang, translation_lang);
+		    }
+	    }
+	    remove_cpu_limit(ADDITIONAL_CPU_LIMIT);
+
+	    const auto &pieces = info.caption_data[{base_lang, translation_lang}];
+	    if (pieces.empty()) {
+		    return;
+	    }
+	    CaptionOverlayView *new_view = (new CaptionOverlayView(0, 0, 400, 240))->set_caption_data(pieces);
+	    small_resource_lock.lock();
+	    if (vid_already_init && playing_video_info.id == info.id) {
+		    std::swap(caption_overlay_view, new_view);
+		    caption_video_id = info.id;
+		    var_need_refresh = true;
+	    }
+	    small_resource_lock.unlock();
+	    delete new_view;
+    }
     static void load_caption_auto(void *) {
 	    // keep the memory for the video if it is running out
 	    if (!var_is_new3ds && old3ds_free_heap() < CAPTION_MIN_FREE_HEAP) {
 		    old3ds_diag_write("captions skipped : low memory");
+		    return;
+	    }
+	    if (cur_video_info.id != playing_video_info.id) {
+		    load_playing_caption();
 		    return;
 	    }
 	    if (cur_video_info.caption_base_languages.empty()) {
@@ -1801,19 +1883,19 @@ debug_info_view =
 	    }
 
 	    std::vector<View *> caption_main_views;
+	    SelectorView *new_caption_switch_view;
 
 	    int top_button_height = DEFAULT_FONT_INTERVAL * 1.5;
 	    int top_button_width = 140;
 	caption_main_views.push_back(
 	    (new HorizontalListView(0, 0, top_button_height))
-	        ->set_views({(new SelectorView(0, 0, 320 - top_button_width, top_button_height, false))
+	        ->set_views({(new_caption_switch_view = new SelectorView(0, 0, 320 - top_button_width, top_button_height, false))
 	                         ->set_texts({(std::function<std::string()>)[]() { return LOCALIZED(OFF); },
 	                                      (std::function<std::string()>)[]() {
 		return LOCALIZED(ON); }
     },
-	                                     1)
+	                                     var_captions_on)
 	                         ->set_on_change([](const SelectorView &view) {
-	caption_overlay_view->set_is_visible(view.selected_button);
 	var_captions_on = view.selected_button;
 	misc_tasks_request(TASK_SAVE_SETTINGS);
 	                         }),
@@ -1907,14 +1989,16 @@ debug_info_view =
 	    return;
     }
     caption_video_id = new_result.id;
-    caption_main_view->recursive_delete_subviews();
+    caption_switch_view = NULL;
+	    caption_main_view->recursive_delete_subviews();
     caption_main_view->reset();
     caption_main_view->set_views(caption_main_views);
+    caption_switch_view = new_caption_switch_view;
+    caption_switch_view->selected_button = var_captions_on;
     captions_tab_view->set_subview(caption_main_view);
 
     delete caption_overlay_view;
     caption_overlay_view = new_caption_overlay_view;
-    caption_overlay_view->set_is_visible(true);
     var_need_refresh = true;
 
     small_resource_lock.unlock();
@@ -1973,6 +2057,48 @@ debug_info_view =
 	    small_resource_lock.lock();
 	    send_change_video_request_wo_lock(url, update_player, update_view, force_load);
 	    small_resource_lock.unlock();
+    }
+
+    // The queue comes first, then the playlist or the suggestions. Returns whether there was a next video.
+    static bool play_next_wo_lock(bool automatic) {
+	    std::string url;
+	    HistoryVideo queued_video;
+	    if (queue_pop(queued_video)) {
+		    url = youtube_get_video_url_by_id(queued_video.id);
+		    misc_tasks_request(TASK_SAVE_HISTORY);
+	    } else if (automatic ? (var_autoplay_level == 2 && playing_video_info.has_next_video()) ||
+	                               (var_autoplay_level == 1 && playing_video_info.has_next_video_in_playlist())
+	                         : playing_video_info.has_next_video()) {
+		    url = playing_video_info.get_next_video().url;
+	    }
+	    if (url == "") {
+		    return false;
+	    }
+	    // the page follows the video, unless the user is reading something else
+	    bool follow = cur_displaying_url == cur_playing_url &&
+	                  !(global_current_scene == SceneType::VIDEO_PLAYER && main_view->selected_tab == TAB_COMMENTS);
+	    if (follow) {
+		    if (followed_urls.first == "") {
+			    followed_urls.first = cur_displaying_url;
+		    }
+		    followed_urls.second = url;
+	    }
+	    video_retry_left = MAX_RETRY_CNT;
+	    seek_at_init_request = -1;
+	    send_change_video_request_wo_lock(url, true, follow, false);
+	    return true;
+    }
+    // going back to the player must not open the page of the previous video again
+    bool video_take_followed_urls(std::string &from, std::string &to) {
+	    small_resource_lock.lock();
+	    bool res = followed_urls.first != "";
+	    if (res) {
+		    from = followed_urls.first;
+		    to = followed_urls.second;
+		    followed_urls = {"", ""};
+	    }
+	    small_resource_lock.unlock();
+	    return res;
     }
 
     static void send_seek_request_wo_lock(double pos) {
@@ -2056,6 +2182,28 @@ debug_info_view =
 		    network_decoder.interrupt = true;
 	    }
 	    small_resource_lock.unlock();
+    }
+    void video_sleep_timer_tick() {
+	    if (!sleep_timer_end || osGetTime() < sleep_timer_end) {
+		    return;
+	    }
+	    bool playing = vid_play_request;
+	    if (!playing && osGetTime() < sleep_timer_end + 60 * 1000) {
+		    return; // maybe the next video is still loading, it is stopped as soon as it starts
+	    }
+	    if (playing) {
+		    video_guard_stop();
+	    }
+	    small_resource_lock.lock();
+	    sleep_timer_end = 0;
+	    if (sleep_timer_view) {
+		    sleep_timer_view->selected_button = 0;
+	    }
+	    small_resource_lock.unlock();
+	    if (playing) {
+		    old3ds_diag_write("stopped by the sleep timer");
+		    show_toast(LOCALIZED(SLEEP_TIMER_DONE));
+	    }
     }
     // END : functions called from old3ds_guard.cpp
 
@@ -2233,7 +2381,7 @@ debug_info_view =
 		    // the captions are replaced from another thread
 		    small_resource_lock.lock();
 		    // another video may be open on the bottom screen
-		    if (caption_overlay_view && caption_video_id == playing_video_info.id) {
+		    if (var_captions_on && caption_overlay_view && caption_video_id == playing_video_info.id) {
 			    caption_overlay_view->cur_timestamp = vid_current_pos;
 			    caption_overlay_view->draw();
 		    }
@@ -2409,13 +2557,13 @@ debug_info_view =
 				    }
 			    }
 
-			    if (seek_at_init_request < 0 && var_history_enabled && !playing_video_info.is_livestream) {
+			    if (vid_play_request && seek_at_init_request < 0 && var_history_enabled && !playing_video_info.is_livestream) {
 				    int last_position = history_get_position(playing_video_info.id);
 				    if (last_position >= 15) { // continue where the video was left
 					    seek_at_init_request = last_position;
 				    }
 			    }
-			    if (seek_at_init_request >= 0) {
+			    if (vid_play_request && seek_at_init_request >= 0) { // kept for the retry if it failed
 				    vid_seek_request = true;
 				    vid_seek_pos = seek_at_init_request;
 				    seek_at_init_request = -1;
@@ -2488,12 +2636,7 @@ debug_info_view =
 					    } else if (!eof_reached) { // the first time it reaches EOF
 						    small_resource_lock.lock();
 						    if (var_loop_mode == false) {
-							    if ((var_autoplay_level == 2 && playing_video_info.has_next_video()) ||
-							        (var_autoplay_level == 1 && playing_video_info.has_next_video_in_playlist())) {
-
-								    video_retry_left = MAX_RETRY_CNT;
-								    send_change_video_request_wo_lock(playing_video_info.get_next_video().url, true,
-								                                      false, false);
+							    if (play_next_wo_lock(true)) {
 								    break_flag = true;
 							    }
 						    } else if (var_loop_mode == true) {
@@ -2939,7 +3082,27 @@ debug_info_view =
 				    }
 			    }
 		    } else if ((key.h_x && key.p_b) || (key.h_b && key.p_x)) {
-			    vid_play_request = false;
+			    video_guard_stop();
+		    } else if (key.p_y && !key.h_select) { // captions on/off
+			    small_resource_lock.lock();
+			    var_captions_on = !var_captions_on;
+			    if (caption_switch_view) {
+				    caption_switch_view->selected_button = var_captions_on;
+			    }
+			    if (var_captions_on && playing_video_info.id != "" && caption_video_id != playing_video_info.id &&
+			        !is_async_task_running(load_caption_auto)) {
+				    queue_async_task(load_caption_auto, NULL);
+			    }
+			    small_resource_lock.unlock();
+			    misc_tasks_request(TASK_SAVE_SETTINGS);
+			    show_toast(LOCALIZED(CAPTIONS) + " : " + (var_captions_on ? LOCALIZED(ON) : LOCALIZED(OFF)));
+		    } else if (key.p_start && !key.h_select) {
+			    if (!is_async_task_running(load_video_page)) {
+				    small_resource_lock.lock();
+				    bool found = play_next_wo_lock(false);
+				    small_resource_lock.unlock();
+				    show_toast(found ? LOCALIZED(NEXT_VIDEO) : LOCALIZED(NO_NEXT_VIDEO));
+			    }
 		    } else if (key.p_b) {
 			    global_intent.next_scene = SceneType::BACK;
 		    } else if (key.p_d_right || key.p_d_left) {

@@ -156,3 +156,17 @@
 <LITE_NO_COMMENTS>Comentarios desactivados (modo ligero)</LITE_NO_COMMENTS>
 <FAVORITES>Favoritos</FAVORITES>
 <NO_FAVORITES>Toca la estrella de un vídeo para guardarlo</NO_FAVORITES>
+<QUEUE>Cola</QUEUE>
+<QUEUE_ADD>Añadir a la cola</QUEUE_ADD>
+<QUEUE_ADDED>Añadido a la cola</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Ya está en la cola</QUEUE_ALREADY_IN>
+<QUEUE_FULL>La cola está llena</QUEUE_FULL>
+<QUEUE_REMOVE>Quitar de la cola</QUEUE_REMOVE>
+<QUEUE_EMPTY>Mantén pulsado un vídeo para ponerlo aquí</QUEUE_EMPTY>
+<RECENT_SEARCHES>Búsquedas recientes</RECENT_SEARCHES>
+<SLEEP_TIMER>Temporizador</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Detenido por el temporizador</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Siguiente vídeo</NEXT_VIDEO>
+<NO_NEXT_VIDEO>No hay siguiente vídeo</NO_NEXT_VIDEO>
+<CONTROLS>Controles</CONTROLS>
+<CONTROLS_LIST>A : pausar o continuar\nIzquierda / Derecha : saltar 10 s\nL / R : cambiar de pestaña\nY : activar o quitar subtítulos\nSTART : siguiente vídeo\nX + B : detener el vídeo\nSELECT + START : apagar las pantallas\nMantener pulsado un vídeo : a la cola</CONTROLS_LIST>

@@ -21,9 +21,10 @@ enum class PixelIcon {
 	OWL,
 	STAR,
 	STAR_EMPTY,
+	QUEUE,
 };
 // top-left corner of each icon in the atlas
-static const unsigned char PIXEL_ICON_POS[][2] = {{14, 0}, {28, 0}, {42, 0}, {56, 0}, {70, 0}, {84, 0}, {98, 0}, {112, 0}, {126, 0}, {140, 0}, {154, 0}, {168, 0}, {182, 0}, {196, 0}, {210, 0}, {224, 0}};
+static const unsigned char PIXEL_ICON_POS[][2] = {{14, 0}, {28, 0}, {42, 0}, {56, 0}, {70, 0}, {84, 0}, {98, 0}, {112, 0}, {126, 0}, {140, 0}, {154, 0}, {168, 0}, {182, 0}, {196, 0}, {210, 0}, {224, 0}, {238, 0}};
 
 #define PIXEL_FONT_NUM 4
 #define PIXEL_GLYPH_NUM 200

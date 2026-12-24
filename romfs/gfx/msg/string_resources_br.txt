@@ -156,3 +156,17 @@
 <LITE_NO_COMMENTS>Comentários desligados (modo leve)</LITE_NO_COMMENTS>
 <FAVORITES>Favoritos</FAVORITES>
 <NO_FAVORITES>Toque na estrela de um vídeo para guardar aqui</NO_FAVORITES>
+<QUEUE>Fila</QUEUE>
+<QUEUE_ADD>Adicionar à fila</QUEUE_ADD>
+<QUEUE_ADDED>Adicionado à fila</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Já está na fila</QUEUE_ALREADY_IN>
+<QUEUE_FULL>A fila está cheia</QUEUE_FULL>
+<QUEUE_REMOVE>Remover da fila</QUEUE_REMOVE>
+<QUEUE_EMPTY>Segure o dedo em um vídeo para pôr na fila</QUEUE_EMPTY>
+<RECENT_SEARCHES>Buscas recentes</RECENT_SEARCHES>
+<SLEEP_TIMER>Timer para parar o vídeo</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Vídeo parado pelo timer</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Próximo vídeo</NEXT_VIDEO>
+<NO_NEXT_VIDEO>Não há próximo vídeo</NO_NEXT_VIDEO>
+<CONTROLS>Controles</CONTROLS>
+<CONTROLS_LIST>A : pausar ou continuar\nEsquerda / Direita : voltar ou avançar 10 s\nL / R : trocar de aba\nY : ligar ou desligar as legendas\nSTART : próximo vídeo\nX + B : parar o vídeo\nSELECT + START : apagar as telas\nSegurar o dedo em um vídeo : pôr na fila</CONTROLS_LIST>

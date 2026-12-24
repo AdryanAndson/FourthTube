@@ -160,3 +160,17 @@
 <LITE_NO_COMMENTS>Commentaires désactivés (mode léger)</LITE_NO_COMMENTS>
 <FAVORITES>Favoris</FAVORITES>
 <NO_FAVORITES>Touchez l'étoile d'une vidéo</NO_FAVORITES>
+<QUEUE>File</QUEUE>
+<QUEUE_ADD>Ajouter à la file</QUEUE_ADD>
+<QUEUE_ADDED>Ajouté à la file</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Déjà dans la file</QUEUE_ALREADY_IN>
+<QUEUE_FULL>La file est pleine</QUEUE_FULL>
+<QUEUE_REMOVE>Retirer de la file</QUEUE_REMOVE>
+<QUEUE_EMPTY>Maintenez une vidéo pour la mettre ici</QUEUE_EMPTY>
+<RECENT_SEARCHES>Recherches récentes</RECENT_SEARCHES>
+<SLEEP_TIMER>Minuterie d'arrêt</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Arrêtée par la minuterie</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Vidéo suivante</NEXT_VIDEO>
+<NO_NEXT_VIDEO>Pas de vidéo suivante</NO_NEXT_VIDEO>
+<CONTROLS>Commandes</CONTROLS>
+<CONTROLS_LIST>A : pause ou reprise\nGauche / Droite : sauter 10 s\nL / R : changer d'onglet\nY : sous-titres oui ou non\nSTART : vidéo suivante\nX + B : arrêter la vidéo\nSELECT + START : éteindre les écrans\nMaintenir une vidéo : ajouter à la file</CONTROLS_LIST>

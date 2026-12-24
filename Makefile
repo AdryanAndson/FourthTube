@@ -51,7 +51,7 @@ LIBRARY := library
 GFXBUILD	:=	$(ROMFS)/gfx
 TIME := $(shell date +"%Y-%m-%d %H:%M:%S %Z")
 #---------------------------------------------------------------------------------
-APP_VER					:= 7
+APP_VER					:= 8
 APP_TITLE				:= TeleRetro
 APP_DESCRIPTION				:= Video client for the Old 3DS, from FourthTube
 APP_AUTHOR				:= AdryanAndson + FourthTube Community

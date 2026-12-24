@@ -12,6 +12,7 @@
 #include "youtube_parser/parser.hpp"
 #include "ui/ui.hpp"
 #include "ui/overlay.hpp"
+#include "ui/queue_ui.hpp"
 #include "network_decoder/thumbnail_loader.hpp"
 #include "util/misc_tasks.hpp"
 #include "util/async_task.hpp"
@@ -616,6 +617,7 @@ static SuccinctVideoView *convert_video_to_view(const YouTubeVideoSuccinct &vide
 		clicked_url = video.url;
 		clicked_is_video = true;
 	});
+	make_queueable(res, video);
 	return res;
 }
 static void update_home_bottom_view(bool force_show_loading) {
@@ -824,6 +826,7 @@ static void load_subscription_feed(void *) {
 				clicked_url = video.url;
 				clicked_is_video = true;
 			});
+			make_queueable(cur_view, video);
 
 			new_feed_video_views.push_back(cur_view);
 		}
@@ -949,6 +952,11 @@ static void load_oauth_subscription_feed(void *) {
 						clicked_url = "https://m.youtube.com/watch?v=" + video_id;
 						clicked_is_video = true;
 					});
+					YouTubeVideoSuccinct queue_video;
+					queue_video.url = "https://m.youtube.com/watch?v=" + video_id;
+					queue_video.title = title;
+					queue_video.duration_text = duration_text;
+					make_queueable(cur_view, queue_video);
 
 					new_oauth_feed_video_views.push_back(cur_view);
 				}
@@ -1089,6 +1097,11 @@ static void load_oauth_subscription_feed_more(void *) {
 						clicked_url = "https://m.youtube.com/watch?v=" + video_id;
 						clicked_is_video = true;
 					});
+					YouTubeVideoSuccinct queue_video;
+					queue_video.url = "https://m.youtube.com/watch?v=" + video_id;
+					queue_video.title = title;
+					queue_video.duration_text = duration_text;
+					make_queueable(cur_view, queue_video);
 
 					new_oauth_feed_video_views.push_back(cur_view);
 				}

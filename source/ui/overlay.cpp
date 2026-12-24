@@ -86,8 +86,34 @@ static std::pair<PixelBigIcon, u32> get_tile_style(Content::Type type) {
 	}
 }
 
+// a short message that is drawn on the bottom screen of any scene; can be called from any thread
+static Mutex toast_lock;
+static std::string toast_text;
+static u64 toast_end_time = 0;
+void show_toast(const std::string &text) {
+	auto lines = truncate_str(text, 250, 1, 0.5, 0.5);
+	toast_lock.lock();
+	toast_text = lines.size() ? lines[0] : "";
+	toast_end_time = osGetTime() + 2500;
+	toast_lock.unlock();
+	var_need_refresh = true;
+}
+static void draw_toast() {
+	toast_lock.lock();
+	std::string text = toast_end_time ? toast_text : "";
+	toast_lock.unlock();
+	if (text != "") {
+		int width = (int)Draw_get_width(text, 0.5) + 20;
+		int x = (menu_icon_x - width) / 2;
+		Pixel_box(PIXEL_AMBER, x - 2, menu_icon_y + 1, width + 4, 24, 3);
+		Pixel_box(PIXEL_INK, x, menu_icon_y + 3, width, 20);
+		Draw(text, x + 10, menu_icon_y + 5, 0.5, 0.5, (u32)-1);
+	}
+}
+
 void draw_overlay_menu(int y) {
 	menu_icon_y = y;
+	draw_toast();
 
 	if (is_menu_drawn()) {
 		Draw_texture(var_square_image[0], 0x90000000, 0, 0, 320, sheet_y());
@@ -120,6 +146,13 @@ void draw_overlay_menu(int y) {
 	}
 }
 void update_overlay_menu(Hid_info *key) {
+	toast_lock.lock();
+	if (toast_end_time && osGetTime() >= toast_end_time) {
+		toast_end_time = 0;
+		var_need_refresh = true;
+	}
+	toast_lock.unlock();
+
 	static bool exit_confirmed = false;
 	static SceneType prev_scene = SceneType::SEARCH;
 	if (prev_scene != global_current_scene) {

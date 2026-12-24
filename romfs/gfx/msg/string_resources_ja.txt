@@ -156,3 +156,17 @@
 <LITE_NO_COMMENTS>コメントはオフです（軽量モード）</LITE_NO_COMMENTS>
 <FAVORITES>お気に入り</FAVORITES>
 <NO_FAVORITES>動画の星をタップすると保存されます</NO_FAVORITES>
+<QUEUE>キュー</QUEUE>
+<QUEUE_ADD>キューに追加</QUEUE_ADD>
+<QUEUE_ADDED>キューに追加しました</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>すでにキューにあります</QUEUE_ALREADY_IN>
+<QUEUE_FULL>キューがいっぱいです</QUEUE_FULL>
+<QUEUE_REMOVE>キューから削除</QUEUE_REMOVE>
+<QUEUE_EMPTY>動画を長押しするとここに追加されます</QUEUE_EMPTY>
+<RECENT_SEARCHES>最近の検索</RECENT_SEARCHES>
+<SLEEP_TIMER>スリープタイマー</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>タイマーで停止しました</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>次の動画</NEXT_VIDEO>
+<NO_NEXT_VIDEO>次の動画はありません</NO_NEXT_VIDEO>
+<CONTROLS>操作方法</CONTROLS>
+<CONTROLS_LIST>A : 一時停止 / 再開\n左 / 右 : 10秒シーク\nL / R : タブ切り替え\nY : 字幕のオン / オフ\nSTART : 次の動画\nX + B : 動画を停止\nSELECT + START : 画面を消す\n動画を長押し : キューに追加</CONTROLS_LIST>

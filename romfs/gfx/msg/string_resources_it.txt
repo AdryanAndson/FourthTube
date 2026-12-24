@@ -156,3 +156,17 @@
 <LITE_NO_COMMENTS>Commenti disattivati (modalità leggera)</LITE_NO_COMMENTS>
 <FAVORITES>Preferiti</FAVORITES>
 <NO_FAVORITES>Tocca la stella di un video</NO_FAVORITES>
+<QUEUE>Coda</QUEUE>
+<QUEUE_ADD>Aggiungi alla coda</QUEUE_ADD>
+<QUEUE_ADDED>Aggiunto alla coda</QUEUE_ADDED>
+<QUEUE_ALREADY_IN>Già nella coda</QUEUE_ALREADY_IN>
+<QUEUE_FULL>La coda è piena</QUEUE_FULL>
+<QUEUE_REMOVE>Rimuovi dalla coda</QUEUE_REMOVE>
+<QUEUE_EMPTY>Tieni premuto un video per metterlo qui</QUEUE_EMPTY>
+<RECENT_SEARCHES>Ricerche recenti</RECENT_SEARCHES>
+<SLEEP_TIMER>Timer di spegnimento</SLEEP_TIMER>
+<SLEEP_TIMER_DONE>Fermato dal timer</SLEEP_TIMER_DONE>
+<NEXT_VIDEO>Prossimo video</NEXT_VIDEO>
+<NO_NEXT_VIDEO>Nessun prossimo video</NO_NEXT_VIDEO>
+<CONTROLS>Comandi</CONTROLS>
+<CONTROLS_LIST>A : pausa o riprendi\nSinistra / Destra : salta 10 s\nL / R : cambia scheda\nY : sottotitoli sì o no\nSTART : prossimo video\nX + B : ferma il video\nSELECT + START : spegni gli schermi\nTieni premuto un video : alla coda</CONTROLS_LIST>

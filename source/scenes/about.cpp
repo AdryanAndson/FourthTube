@@ -50,6 +50,7 @@ const std::vector<std::pair<std::string, std::vector<std::string>>> third_party_
     {"returndislikeapi", {"https://returnyoutubedislike.com"}}};
 
 int CONTENT_Y_HIGH = 240;
+constexpr int CONTROL_LINE_NUM = 8;
 
 ScrollView *main_view = NULL;
 }; // namespace About
@@ -76,8 +77,30 @@ void About_init(void) {
 		        ->set_text_lines(license.second));
 	}
 
+	std::vector<std::function<std::string()>> control_lines;
+	for (int i = 0; i < CONTROL_LINE_NUM; i++) {
+		control_lines.push_back([i]() { // the language can change
+			std::string all = LOCALIZED(CONTROLS_LIST);
+			size_t start = 0;
+			for (int j = 0; j < i && start != std::string::npos; j++) {
+				start = all.find('\n', start);
+				start = start == std::string::npos ? start : start + 1;
+			}
+			return start == std::string::npos ? "" : all.substr(start, all.find('\n', start) - start);
+		});
+	}
+
 	main_view = (new ScrollView(0, 0, 320, 240))
 	                ->set_views({
+	                    // Controls section
+	                    (new TextView(0, 0, 320, MIDDLE_FONT_INTERVAL))
+	                        ->set_text((std::function<std::string()>)[]() { return LOCALIZED(CONTROLS); })
+	                        ->set_font_size(MIDDLE_FONT_SIZE, MIDDLE_FONT_INTERVAL),
+	                    (new RuleView(0, 0, 320, SMALL_MARGIN * 2)),
+	                    (new TextView(SMALL_MARGIN, 0, 320, DEFAULT_FONT_INTERVAL * CONTROL_LINE_NUM))
+	                        ->set_text_lines(control_lines),
+	                    (new EmptyView(0, 0, 320, SMALL_MARGIN * 2)),
+
 	                    // About section
 	                    (new TextView(0, 0, 320, MIDDLE_FONT_INTERVAL))
 	                        ->set_text("About")

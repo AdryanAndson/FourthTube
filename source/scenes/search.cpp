@@ -9,17 +9,23 @@
 #include "scenes/video_player.hpp"
 #include "youtube_parser/parser.hpp"
 #include "ui/overlay.hpp"
+#include "ui/queue_ui.hpp"
 #include "ui/colors.hpp"
 #include "ui/ui.hpp"
 #include "network_decoder/thumbnail_loader.hpp"
 #include "network_decoder/network_io.hpp"
 #include "util/async_task.hpp"
+#include "util/misc_tasks.hpp"
+#include "data_io/history.hpp"
 
 #define SEARCH_BOX_MARGIN 4
 
 #define URL_BUTTON_WIDTH 60
 
 #define MAX_THUMBNAIL_LOAD_REQUEST 12
+
+#define RECENT_ROW_HEIGHT 22
+#define RESULT_BOTTOM_INDEX 2 // of the bottom view in `result_view`
 
 namespace Search {
 bool thread_suspend = false;
@@ -86,6 +92,14 @@ std::string truncate_search_text_for_display(const std::string &text, double max
 }
 YouTubeSearchResult search_result;
 bool search_done = false;
+bool search_started = false; // false until the first search
+
+// the list of recent searches : always open before the first search, then it can be unfolded above the results
+bool recent_opened = false;
+bool recent_rebuild_request = false;
+std::string recent_clicked_word;
+std::string recent_erase_word;
+bool retry_request = false;
 
 std::string last_url_input = "https://m.youtube.com/watch?v=";
 
@@ -105,6 +119,7 @@ TextView *search_box_view;
 TextView *url_button_view;
 // annonymous RuleView : height 1
 ScrollView *result_view;
+VerticalListView *recent_view = new VerticalListView(0, 0, 320);
 VerticalListView *result_list_view =
     (new VerticalListView(0, 0, 320))
         ->set_margin(SMALL_MARGIN)
@@ -118,6 +133,7 @@ View *Search_get_search_bar_view() { return top_bar_view; }
 
 static void load_search_results(void *);
 static void load_more_search_results(void *);
+static void rebuild_recent_view();
 
 void Search_init(void) {
 	logger.info("search/init", "Initializing...");
@@ -165,7 +181,7 @@ void Search_init(void) {
 	                             ->set_margin(0)});
 
 	result_view =
-	    (new ScrollView(0, 0, 320, RESULT_Y_HIGH - RESULT_Y_LOW))->set_views({result_list_view, result_bottom_view});
+	    (new ScrollView(0, 0, 320, RESULT_Y_HIGH - RESULT_Y_LOW))->set_views({recent_view, result_list_view, result_bottom_view});
 	main_view = (new VerticalListView(0, 0, 320))->set_views({top_bar_view, result_view})->set_draw_order({1, 0});
 
 	Search_resume("");
@@ -184,6 +200,7 @@ void Search_exit(void) {
 	main_view = NULL;
 	result_view = NULL;
 	result_list_view = NULL;
+	recent_view = NULL;
 	result_bottom_view = NULL;
 	top_bar_view = NULL;
 	search_box_view = NULL;
@@ -205,24 +222,78 @@ void Search_resume(std::string arg) {
 	overlay_menu_on_resume();
 
 	thread_suspend = false;
+	recent_rebuild_request = true; // the history may have been erased
 	var_need_refresh = true;
 }
 
 // async functions
+static void rebuild_recent_view() {
+	recent_view->recursive_delete_subviews();
+	auto words = get_recent_searches();
+	if (words.empty()) {
+		if (!search_started) {
+			recent_view->views.push_back((new CustomView(0, 0, 320, 150))->set_draw([](const CustomView &view) {
+				Pixel_empty_list(LOCALIZED(SEARCH_HINT), view.y0 + 40);
+			}));
+		}
+		return;
+	}
+	bool opened = recent_opened || !search_started;
+	TextView *header = new TextView(0, 0, 320, RECENT_ROW_HEIGHT);
+	header->set_icon(PixelIcon::HISTORY)
+	    ->set_text_offset(18, 1)
+	    ->set_text((std::function<std::string()>)[]() {
+		    return LOCALIZED(RECENT_SEARCHES) + (!search_started ? "" : recent_opened ? "  -" : "  +");
+	    })
+	    ->set_get_text_color([]() { return LIGHT1_TEXT_COLOR; });
+	if (search_started) {
+		header->set_get_background_color(View::STANDARD_BACKGROUND)->set_on_view_released([](View &) {
+			recent_opened = !recent_opened;
+			recent_rebuild_request = true;
+		});
+	}
+	recent_view->views.push_back(header);
+	if (opened) {
+		for (auto &word : words) {
+			TextView *row = new TextView(0, 0, 320, RECENT_ROW_HEIGHT);
+			row->set_icon(PixelIcon::SEARCH)
+			    ->set_text_offset(18, 1)
+			    ->set_text(truncate_search_text_for_display(word, 290, 0.5))
+			    ->set_get_background_color(View::STANDARD_BACKGROUND)
+			    ->set_on_view_released([word](View &) { recent_clicked_word = word; })
+			    ->add_on_long_hold(40, [word](View &view) {
+				    recent_erase_word = word;
+				    view.reset_holding_status();
+			    });
+			recent_view->views.push_back(row);
+		}
+	}
+	recent_view->views.push_back(
+	    (new RuleView(0, 0, 320, SMALL_MARGIN * 2))->set_get_color([]() { return LIGHT1_BACK_COLOR; }));
+}
 static void set_loading_bottom_view() {
 	delete result_bottom_view;
 	result_bottom_view = (new TextView(0, 0, 320, 30))
 	                         ->set_text((std::function<std::string()>)[]() { return LOCALIZED(LOADING); })
 	                         ->set_x_alignment(TextView::XAlign::CENTER);
-	result_view->views[1] = result_bottom_view;
+	result_view->views[RESULT_BOTTOM_INDEX] = result_bottom_view;
 }
 static void update_result_bottom_view() {
 	delete result_bottom_view;
-	if (search_result.error != "" || search_result.has_more_results()) {
+	if (search_result.error == "" && search_result.results.empty()) {
+		result_bottom_view = (new CustomView(0, 0, 320, 150))->set_draw([](const CustomView &view) {
+			Pixel_empty_list(LOCALIZED(NO_RESULTS), view.y0 + 30);
+		});
+	} else if (search_result.error != "" || search_result.has_more_results()) {
 		TextView *cur_view =
 		    (new TextView(0, 0, 320, DEFAULT_FONT_INTERVAL * 2))->set_x_alignment(TextView::XAlign::CENTER);
 		if (search_result.error != "") {
-			cur_view->set_text(search_result.error);
+			std::string message = truncate_search_text_for_display(search_result.error, 310, 0.5);
+			cur_view->set_text_lines<std::function<std::string()>>(
+			    {[message]() { return message; }, []() { return LOCALIZED(RETRY); }});
+			cur_view->set_get_text_color([]() { return COLOR_LINK; });
+			cur_view->set_get_background_color(View::STANDARD_BACKGROUND);
+			cur_view->set_on_view_released([](View &) { retry_request = true; });
 		} else {
 			cur_view->set_text((std::function<std::string()>)[]() { return LOCALIZED(LOADING); });
 		}
@@ -230,8 +301,8 @@ static void update_result_bottom_view() {
 	} else {
 		result_bottom_view = new EmptyView(0, 0, 320, 0);
 	}
-	result_view->views[1] = result_bottom_view;
-	result_view->set_on_child_drawn(1, [](const ScrollView &, int) {
+	result_view->views[RESULT_BOTTOM_INDEX] = result_bottom_view;
+	result_view->set_on_child_drawn(RESULT_BOTTOM_INDEX, [](const ScrollView &, int) {
 		if (search_result.has_more_results() && search_result.error == "") {
 			if (!is_async_task_running(load_search_results) && !is_async_task_running(load_more_search_results)) {
 				queue_async_task(load_more_search_results, NULL);
@@ -265,6 +336,9 @@ static View *result_item_to_view(const YouTubeSuccinctItem &item) {
 		clicked_url = item.get_url();
 		clicked_is_channel = item.type == YouTubeSuccinctItem::CHANNEL;
 	});
+	if (item.type == YouTubeSuccinctItem::VIDEO) {
+		make_queueable(res_view, item.video);
+	}
 	return res_view;
 }
 static std::pair<int *, std::string *> get_thumbnail_info_from_view(View *view) {
@@ -288,6 +362,7 @@ static void load_search_results(void *) {
 	result_list_view->recursive_delete_subviews();
 	set_loading_bottom_view();
 	search_result = YouTubeSearchResult();
+	result_view->reset();
 	var_need_refresh = true;
 	resource_lock.unlock();
 
@@ -387,6 +462,25 @@ static void access_input_url(void *) {
 	resource_lock.unlock();
 }
 
+// `resource_lock` must be locked if it can be used by another thread
+static void start_search(const std::string &word) {
+	cur_search_word = word;
+	// Truncate text to fit in search box and display
+	double search_box_width = 320 - SEARCH_BOX_MARGIN * 3 - URL_BUTTON_WIDTH - 18; // 18 : the icon
+	search_box_view->set_text(truncate_search_text_for_display(word, search_box_width, 0.5));
+	search_box_view->set_get_text_color([]() { return DEFAULT_TEXT_COLOR; });
+
+	recent_search_add(word);
+	misc_tasks_request(TASK_SAVE_HISTORY);
+	search_started = true;
+	recent_opened = false;
+	recent_rebuild_request = true;
+
+	remove_all_async_tasks_with_type(load_search_results);
+	remove_all_async_tasks_with_type(load_more_search_results);
+	queue_async_task(load_search_results, NULL);
+}
+
 bool Search_show_search_keyboard() {
 	if (!is_async_task_running(load_search_results)) {
 		if (global_current_scene != SceneType::SEARCH) {
@@ -407,16 +501,7 @@ bool Search_show_search_keyboard() {
 		remove_cpu_limit(40);
 
 		if (button_pressed == SWKBD_BUTTON_RIGHT) {
-			cur_search_word = search_word;
-			// Truncate text to fit in search box and display
-			double search_box_width = 320 - SEARCH_BOX_MARGIN * 3 - URL_BUTTON_WIDTH;
-			std::string display_text = truncate_search_text_for_display(search_word, search_box_width, 0.5);
-			search_box_view->set_text(display_text);
-			search_box_view->set_get_text_color([]() { return DEFAULT_TEXT_COLOR; });
-
-			remove_all_async_tasks_with_type(load_search_results);
-			remove_all_async_tasks_with_type(load_more_search_results);
-			queue_async_task(load_search_results, NULL);
+			start_search(search_word);
 
 			global_intent.next_scene = SceneType::SEARCH;
 		}
@@ -522,6 +607,34 @@ void Search_draw(void) {
 			global_intent.next_scene = clicked_is_channel ? SceneType::CHANNEL : SceneType::VIDEO_PLAYER;
 			global_intent.arg = clicked_url;
 			clicked_url = "";
+		}
+		if (recent_erase_word != "") {
+			recent_search_erase(recent_erase_word);
+			recent_erase_word = "";
+			misc_tasks_request(TASK_SAVE_HISTORY);
+			recent_rebuild_request = true;
+		}
+		if (recent_clicked_word != "") {
+			if (!is_async_task_running(load_search_results)) {
+				start_search(recent_clicked_word);
+			}
+			recent_clicked_word = "";
+		}
+		if (retry_request) {
+			retry_request = false;
+			if (!is_async_task_running(load_search_results)) {
+				if (search_result.results.empty()) {
+					start_search(cur_search_word);
+				} else { // only the last part is missing
+					search_result.error = "";
+					update_result_bottom_view();
+				}
+			}
+		}
+		if (recent_rebuild_request) {
+			recent_rebuild_request = false;
+			rebuild_recent_view();
+			var_need_refresh = true;
 		}
 		resource_lock.unlock();
 

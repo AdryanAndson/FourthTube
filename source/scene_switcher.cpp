@@ -310,6 +310,15 @@ bool Menu_main(void) {
 		// add here
 	}
 
+	std::string followed_from, followed_to;
+	if (video_take_followed_urls(followed_from, followed_to)) {
+		for (auto &intent : scene_stack) {
+			if (intent.next_scene == SceneType::VIDEO_PLAYER && intent.arg == followed_from) {
+				intent.arg = followed_to;
+			}
+		}
+	}
+
 	// common updates
 	if (key.h_select && key.p_y) {
 		var_debug_mode = !var_debug_mode;
